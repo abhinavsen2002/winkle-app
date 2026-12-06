@@ -1,23 +1,16 @@
-/** The brand mark: a small winking face. Source of truth for icons is brand/mark.svg (keep the two in sync). */
+import logoUrl from '../assets/winkle-logo.svg';
+import brandLogoUrl from '../assets/winkle-brand-logo.svg';
+
+/** BRAND LOGO: the playful ";" wink. Source of truth: brand/winkle-brand-logo-playful.svg (keep src/assets copy in sync). App icons still use brand/mark.svg. */
 export function Mark({ size = 34 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="18" fill="#D9542F" />
-      <circle cx="14" cy="17" r="2.7" fill="#F7F1E6" />
-      <path d="M23 18.2Q26.5 14.4 30 18.2" fill="none" stroke="#F7F1E6" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M11.5 25Q20 32.5 28.5 25" fill="none" stroke="#F7F1E6" strokeWidth="2.6" strokeLinecap="round" />
-    </svg>
-  );
+  return <img src={brandLogoUrl} width={size} height={size} alt="" aria-hidden="true" />;
 }
 
-/** LOGO WORDMARK: hard-coded 'wink' + italic 'le' on purpose. Must be redrawn when the app is renamed (brand.json does not drive it). */
+/** FULL LOGO: "w;nkle" bubble wordmark. Source of truth: brand/winkle-full-logo-playful.svg (keep src/assets and site/ copies in sync). */
 export function Brand() {
   return (
     <div className="brand">
-      <Mark />
-      <span className="brand-name">
-        wink<em>le</em>
-      </span>
+      <img className="brand-logo" src={logoUrl} alt="Winkle" height={72} />
     </div>
   );
 }

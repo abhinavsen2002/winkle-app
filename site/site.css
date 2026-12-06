@@ -50,6 +50,7 @@ a:hover { color: var(--ink); }
 .brand svg { display: block; }
 .brand-name { font-family: var(--serif); font-size: 30px; line-height: 1; letter-spacing: -0.01em; }
 .brand-name em { color: var(--accent); }
+.brand-logo { display: block; height: 72px; width: auto; }
 .nav { display: flex; gap: 20px; font-size: 15px; font-weight: 500; }
 .nav a { color: var(--ink); text-decoration: none; }
 .nav a:hover { color: var(--accent-dark); text-decoration: underline; }
