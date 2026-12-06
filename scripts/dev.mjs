@@ -15,5 +15,5 @@ process.on('SIGTERM', stop);
 await waitFor('http://127.0.0.1:8187');
 await waitFor('http://127.0.0.1:9099');
 await seed();
-console.log('\nDemo cities seeded: Pune (warming up), Mumbai (ready), Delhi (needs men), Chennai (quiet).\n');
+console.log('\nDemo cities seeded: Pune (60 of 100), Mumbai (ready), Delhi (81), Chennai (quiet).\n');
 run('npx', ['vite']);

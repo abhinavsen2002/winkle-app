@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { IconShare } from '../components/icons';
 import { DotGrid, useCountUp } from '../components/ui';
 import { APP_NAME, READY_TOTAL } from '../config';
@@ -75,6 +75,12 @@ export function CityHome({
   const [attempt, setAttempt] = useState(0);
   const name = shortCityName(profile.cityLabel);
   const shown = useCountUp(stats?.total ?? 0);
+
+  // a "welcome to <old city>" banner makes no sense after you move
+  const firstCity = useRef(profile.cityId);
+  useEffect(() => {
+    if (profile.cityId !== firstCity.current) onDismissFlash();
+  }, [profile.cityId, onDismissFlash]);
 
   useEffect(() => {
     setStats(null);

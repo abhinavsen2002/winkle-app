@@ -3,13 +3,13 @@
 // (built with VITE_ALLOW_DEMO=1 VITE_EMULATOR_HOST=10.0.2.2 and CAP_DEV=1), Firebase emulators running.
 //   timeout 200 node e2e/android-smoke.mjs
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import WebSocket from 'ws';
 import { reset, seed } from '../scripts/emu.mjs';
 
 const ADB = `${process.env.HOME}/Library/Android/sdk/platform-tools/adb`;
 const adb = (...a) => execFileSync(ADB, a, { maxBuffer: 50e6 });
-const PKG = 'app.meetcute.beta';
+const PKG = JSON.parse(readFileSync(new URL('../brand.json', import.meta.url), 'utf8')).appId;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync('e2e/android', { recursive: true });
 
@@ -112,7 +112,7 @@ const back = async () => { await dismissAnr(); adb('shell', 'input', 'keyevent',
 
 /* ----- the test ----- */
 await dismissAnr();
-await reset(); // fresh database so the seeded counts (38 women / 22 men in Pune) are exact
+await reset(); // fresh database so the seeded counts (60 people in Pune) are exact
 await seed();
 adb('shell', 'pm', 'clear', PKG);
 let app = await launch(9222);
@@ -134,7 +134,8 @@ await app.fill('[data-testid=about]', 'Android test: loves long walks and short 
 await snap('about-you');
 await app.click('[data-testid=join]');
 check('joined Pune over the network from the emulator', await app.until('document.querySelector("[data-testid=city-name]")?.textContent === "Pune"'));
-check('live counter shows 39 women (38 seeded + you)', await app.until('document.querySelector("[data-testid=women-count]")?.textContent === "39"', 8000));
+check('live counter shows 61 people (60 seeded + you)', await app.until('document.querySelector("[data-testid=people-count]")?.textContent === "61"', 8000));
+check('leaderboard is on screen', await app.exists('[data-testid=leaderboard]'));
 await snap('city');
 
 await app.click('[data-testid=share-city]');

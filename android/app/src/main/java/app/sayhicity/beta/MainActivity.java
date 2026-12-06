@@ -1,4 +1,4 @@
-package app.meetcute.beta;
+package app.sayhicity.beta;
 
 import com.getcapacitor.BridgeActivity;
 

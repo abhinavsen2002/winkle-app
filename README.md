@@ -1,23 +1,28 @@
-# Meet Cute (beta)
+# Winkle (beta)
 
-A tiny Android app that does one job: **collect the people who want a calmer kind of dating app, city by city**, and show them how close their city is to opening. No matching yet.
+> *Say hi to your city.*
 
-- **Welcome**: vision one-liner + beta disclaimer, before anyone logs in.
-- **Sign up → About you**: email + password, then *woman/man, city, one line about you*. This is the only place that says "we're still figuring out how people should showcase themselves".
-- **Your city** (the page that will become Matches): live count of women and men in your city, with warm, honest messages ("It's lonely here right now… we'll let you know once there are enough people!").
-- **About**: the vision, how to help the city grow, share button, feedback and idea box, privacy.
-- **You**: edit your details, sign out, **delete account** (Play Store requires this).
+A small app (Android, iOS and web) that does one job: **gather the people who want a calmer kind of dating app, city by city**, and show how full each city is. Winkle feels like meeting people in person: no likes, no games, no ghosting. We are **not matching anyone yet**: *"It's lonely here. We need more people to get started."*
 
-## Why it costs nothing and needs no hosting
+- **Welcome**: the promise + beta note, before anyone logs in.
+- **Sign up → About you**: email + password, then *gender (private), city, one line about you (private)*. 18+ only.
+- **Your city**: the **total number of people in your city** and a **city leaderboard** (city name + head count). Gender is never shown to anyone, and we never show men-vs-women numbers.
+- **About**: the vision, how to help the city grow, share, feedback, privacy, GeoNames credit.
+- **You**: edit details, sign out, **delete account** (re-enter password; removes profile, feedback and login, and lowers the city count by one).
+
+Brand name, tagline, app id, store links and contact email all live in [`brand.json`](brand.json).
+
+## Why it costs nothing to run
 
 | Piece | How |
 |---|---|
-| App UI | React bundled **inside the APK** with Capacitor. Nothing to host. |
-| Shared counters + logins | **Firebase free "Spark" plan** (Google runs it, no card needed): Auth + Firestore. |
-| Server code | **None.** [`firestore.rules`](firestore.rules) keeps counters honest: a city count can only move by exactly 1, in the same atomic write that creates, moves or deletes *your own* profile. 32 rule tests try to cheat it. |
-| Analytics | **None in the app** (the privacy text promises that). You read metrics yourself with `npm run metrics`. |
+| App UI | React bundled **inside the apps** with Capacitor (Android + iOS). Nothing to host. |
+| Website + web app | **Firebase Hosting** free tier, on a free `*.web.app` domain. Static files only. |
+| Shared counters + logins | **Firebase free "Spark" plan** (no card needed): Auth + Firestore. |
+| Server code | **None.** [`firestore.rules`](firestore.rules) keeps counters honest: a city count can only move by exactly 1, in the same atomic write that creates, moves or deletes *your own* profile. Rule tests try to cheat it. |
+| Analytics / ads | **None** (the privacy policy promises that). You read metrics yourself with `npm run metrics`. |
 
-The only unavoidable cost is Google's **one-time $25** Play developer fee.
+Unavoidable costs: Google's **one-time $25** Play developer fee, and Apple's **$99/year** if you ship on iOS.
 
 ## Try it locally (no Firebase account needed)
 
@@ -26,15 +31,44 @@ npm install
 npm run dev        # starts local Firebase emulators + demo cities + the app at http://localhost:5173
 ```
 
-Demo cities: Pune (warming up), Mumbai (ready), Delhi (needs men), Chennai (quiet). Anything else you type starts a fresh city.
+Demo cities are seeded so you can see a quiet, a warming-up and a busy city. Anything else you type starts a fresh city.
 
 ## Tests
 
 ```bash
 npm test           # types + unit + security-rule tests + full end-to-end run
 npm run test:e2e   # drives the real app in Chrome (phone size) against the emulators, saves screenshots to e2e/shots/
-npm run test:rules # 32 attempts to tamper with the counters, all must fail
+npm run test:rules # attempts to tamper with the counters, all must fail
 ```
+
+## Website
+
+`site/` holds the marketing site as plain HTML + CSS: landing (`/`), privacy policy (`/privacy`) and account deletion (`/delete-account`). Google Play needs both of the last two as public URLs. The web app is the same React app built with base `/app/`, so **landing is at `/` and the app at `/app/`**.
+
+```bash
+VITE_ALLOW_DEMO=1 npm run build:web   # throwaway build against the emulators (no Firebase project needed)
+npm run build:web                     # real build: needs .env.production (see "Going live")
+```
+
+`build:web` wipes `dist-web/`, builds the app into `dist-web/app/`, then runs `scripts/build-site.mjs`, which copies `site/` into `dist-web/`, fills `{{NAME}}`, `{{TAGLINE}}`, `{{STORE_URL}}`, `{{APP_STORE_URL}}`, `{{CONTACT_EMAIL}}` (and `{{WEBSITE}}`) from `brand.json`, and copies fonts + the logo mark. The "App Store" button shows *Coming soon* until `appStoreUrl` is set. `npm run build:site` rebuilds only the static pages.
+
+**Deploy (free):**
+
+```bash
+npx firebase login
+npm run build:web
+npx firebase deploy --only hosting --project YOUR_PROJECT_ID
+```
+
+You get `https://YOUR_PROJECT_ID.web.app` (and `.firebaseapp.com`) straight away. Use `https://YOUR_PROJECT_ID.web.app/privacy` and `/delete-account` as the Play Console URLs. Both are already authorised for Firebase Auth, so sign-in works on the web app.
+
+**Custom domain later:** Firebase console → *Hosting → Add custom domain*, add the DNS records it shows (free SSL is automatic). Then add the domain in *Authentication → Settings → Authorized domains*, and put it in `brand.json` as `"website"` (e.g. `https://winkle.app`), which also turns on canonical and Open Graph URLs. Rebuild and redeploy.
+
+**Preview locally:** `npx firebase emulators:start --only hosting --project demo-winkle` serves `dist-web` on http://127.0.0.1:5000. `node scripts/site-shots.mjs` screenshots the built site into `e2e/shots/site/`. Hosting headers and rewrites are in [`firebase.json`](firebase.json) (no CSP is set, on purpose, so Firebase Auth and Firestore keep working).
+
+## Android and iOS
+
+Android: see [`PLAYSTORE.md`](PLAYSTORE.md). iOS: see [`IOS.md`](IOS.md).
 
 ## Metrics (for you, not for users)
 
@@ -46,7 +80,7 @@ npm run metrics -- --notify g1259229       # ... or for one city
 npm run metrics -- --json report.json
 ```
 
-The report shows: people who finished vs. signed-up-but-dropped, women/men split, signups per day, every city's progress to the threshold, which cities are **ready to open**, the closest ones and exactly how many more women/men they need, custom (typed) cities to review, feedback by type with the latest messages, and a **data-health check** that the public counters equal the real number of profiles.
+The report shows who finished sign-up versus dropped, signups per day, every city's progress, which cities are ready to open, custom (typed) cities to review, feedback and a data-health check that the public counters equal the real number of profiles. Gender is private to users but you, as owner, can see it in the report.
 
 For the real project: Firebase console → Project settings → Service accounts → *Generate new private key*, then
 `GOOGLE_APPLICATION_CREDENTIALS=/path/key.json GCLOUD_PROJECT=your-project-id npm run metrics`. Keep that key private (it is git-ignored by name pattern `*service-account*.json`).
@@ -64,23 +98,27 @@ Installs, uninstalls, crashes and ratings live in **Play Console** (free). Free-
    npx firebase login
    npx firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
    ```
-4. **Pick your final app id** (`app.meetcute.beta` is a placeholder, permanent once published): change it in `capacitor.config.ts` and `android/app/build.gradle` (`namespace` + `applicationId`), and move `android/app/src/main/java/app/meetcute/beta` accordingly. Also set `STORE_URL`/`APP_ID`/`CONTACT_EMAIL` in `src/config.ts`.
-5. Build and ship: follow [`PLAYSTORE.md`](PLAYSTORE.md).
+4. **Fill in `brand.json`**: `appId` is **permanent once published** (Play and App Store); set the real `contactEmail`, `storeUrl` once the Play listing exists, and `website` once you have a custom domain.
+5. **Deploy the website** (see [Website](#website)), then ship the apps: [`PLAYSTORE.md`](PLAYSTORE.md) and [`IOS.md`](IOS.md).
 
 ## Known limits (honest list)
 
 - **Fake accounts can inflate a city.** Anyone can make many email accounts. For a beta this is fine; before matching ships, add email verification and Firebase App Check.
-- **Free-tier reads.** Every open city page re-reads when the count changes. Free limit is 50k reads/day; fine for thousands of users, but a viral day in one city could hit it. If so, switch the live listener to a refresh-on-open fetch (one-line change in `CityHome.tsx`).
+- **Free-tier reads.** Every open city page re-reads when the count changes. Free limit is 50k reads/day; fine for thousands of users, but a viral day in one city could hit it. If so, switch the live listener to a refresh-on-open fetch.
 - **"We'll let you know"** is by email, sent by you from `npm run metrics -- --notify ready`. Push notifications can come later (free with Firebase Cloud Messaging).
-- City list is GeoNames data (CC BY 4.0, credited in the About page). Towns not in the list can be typed in and become their own city.
+- City list is [GeoNames](https://www.geonames.org/) data (CC BY 4.0, credited in the About screen and the website footer). Towns not in the list can be typed in and become their own city.
+- The web app and the website share one Firebase project; a custom domain must be added to Auth's authorized domains.
 
 ## Layout
 
 ```
+brand.json      name, tagline, app id, store links, contact email (single source)
 src/            app (screens/, components/, lib/ for backend + copy + city search)
+site/           marketing website (landing, privacy, delete-account), built by scripts/build-site.mjs
 firestore.rules the security model (read the header comment)
 rules-test/     tamper tests     e2e/   browser tests + screenshots
-scripts/        dev server, seed data, metrics, icon generator
-android/        Capacitor Android project   store/  Play listing graphics
-docs/           privacy policy + account deletion pages to publish
+scripts/        dev server, seed data, metrics, icon generator, website build
+android/ ios/   Capacitor projects     store/  Play listing graphics
+docs/           markdown copies of the privacy policy + account deletion pages
+firebase.json   Firestore, emulators and Hosting (public dir: dist-web)
 ```

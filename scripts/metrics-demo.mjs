@@ -22,10 +22,10 @@ for (const [id, label, w, m] of CITIES) {
       await db.doc(`users/${uid}`).set({ gender: g, cityId: id, cityLabel: label, about: 'demo', ageConfirmed: true, createdAt: Timestamp.fromMillis(Date.now() - Math.random() * 12 * 86400000), updatedAt: FieldValue.serverTimestamp() });
     }
   }
-  await db.doc(`cities/${id}`).set({ label, women: w, men: m });
+  await db.doc(`cities/${id}`).set({ label, total: w + m });
 }
 await auth.createUser({ uid: 'dropout', email: 'dropout@example.com', password: 'password1' });
-await db.doc('cities/g1277333').update({ men: 33 }); // deliberate drift to prove the integrity check
+await db.doc('cities/g1277333').update({ total: 45 }); // deliberate drift to prove the integrity check
 await db.collection('feedback').add({ uid: 'u1', kind: 'idea', message: 'Post it in college WhatsApp groups', cityId: 'g1259229', appVersion: '0.1.0', createdAt: FieldValue.serverTimestamp() });
 await db.collection('feedback').add({ uid: 'u2', kind: 'bug', message: 'City search did not find my town', appVersion: '0.1.0', createdAt: FieldValue.serverTimestamp() });
 execFileSync('node', ['scripts/metrics.mjs', '--notify', 'ready'], { stdio: 'inherit', env: { ...process.env, FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099' } });

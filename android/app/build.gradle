@@ -6,7 +6,7 @@ def keystoreProps = new Properties()
 if (keystorePropsFile.exists()) keystoreProps.load(new FileInputStream(keystorePropsFile))
 
 android {
-    namespace "app.meetcute.beta"
+    namespace "app.sayhicity.beta"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "app.sayhicity.beta"

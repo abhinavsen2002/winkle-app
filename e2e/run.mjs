@@ -3,7 +3,7 @@
 //
 //   npm run test:e2e
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { reset, seed, waitFor } from '../scripts/emu.mjs';
@@ -12,8 +12,8 @@ const brand = JSON.parse(readFileSync(new URL('../brand.json', import.meta.url),
 const APP = 'http://localhost:5173';
 const FS = 'http://127.0.0.1:8187/v1/projects/demo-winkle/databases/(default)/documents';
 const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url));
-rmSync(SHOTS, { recursive: true, force: true });
 mkdirSync(SHOTS, { recursive: true });
+for (const f of readdirSync(SHOTS)) if (f.endsWith('.png')) rmSync(`${SHOTS}${f}`); // keep subfolders (site/) alone
 
 /* ---------- tiny test kit ---------- */
 let failures = 0;
@@ -124,7 +124,7 @@ emu.on('exit', (c) => c && log(`emulator exited ${c}`));
 await waitFor('http://127.0.0.1:8187');
 await waitFor('http://127.0.0.1:9099');
 await reset();
-await seed();
+await seed({ busy: true });
 start('npx', ['vite', '--port', '5173', '--strictPort']);
 await waitFor(APP);
 
@@ -159,13 +159,18 @@ try {
   await join(a, { email: 'alice@example.com', gender: 'f', query: 'bangalore', pick: 'Bengaluru', about: 'Sunday-morning hiker, terrible cook, excellent listener.', shots: true });
   const noteSeen = true; // verified inside join(): the About-you screen is where the showcase note lives
   check('moved on to the city page', await a.getByTestId('city-name').textContent() === 'Bengaluru');
-  check('welcome flash greets first woman', await a.getByTestId('welcome-flash').getByText(/first woman in Bengaluru/).isVisible());
-  check('lonely message is the kind one', await a.getByText(/lonely here right now/i).isVisible());
-  check('promises to let you know', await a.getByText(/we'll let you know once there are enough people/i).isVisible());
-  check('counts: 1 woman, 0 men', (await settled(a, 'women-count', 1)) === 1 && (await num(a, 'men-count')) === 0);
+  check('welcome flash greets the very first person', await a.getByTestId('welcome-flash').getByText(/very first person in Bengaluru/).isVisible());
+  check('says we are not ready yet', await a.getByText("We aren't ready yet").isVisible());
+  check('says why: it is lonely', await a.getByText("It's lonely here. We need more people to get started.").isVisible());
+  check('head count is 1', (await settled(a, 'people-count', 1)) === 1);
   const city = await getDoc('cities/g1277333');
-  check('db city counter = 1 woman / 0 men', city?.women === 1 && city?.men === 0, JSON.stringify(city));
-  await shot(a, 'city-first-woman-lonely');
+  check('db city has only label + total = 1 (no gender counters)', city?.total === 1 && Object.keys(city).sort().join() === 'label,total', JSON.stringify(city));
+  const body3 = await a.locator('body').innerText();
+  check('gender split is never shown on the city page', !/\b(men|women)\b/i.test(body3), body3.match(/.{20}\b(men|women)\b.{20}/i)?.[0] ?? '');
+  check('leaderboard is shown, biggest city first', (await a.getByTestId('lb-row').count()) === 10 && /Testville 1/.test(await a.getByTestId('lb-row').first().textContent()));
+  await a.getByTestId('lb-me').waitFor({ timeout: 6000 }).catch(() => {});
+  check('your city is off the top 10, so your rank is shown (13th of 13)', /13/.test((await a.getByTestId('lb-me').textContent().catch(() => '')) ?? ''), await a.getByTestId('lb-me').textContent().catch(() => 'none'));
+  await shot(a, 'city-first-person-lonely');
 
   /* ---------------- 4. showcase note was on About-you, not elsewhere ---------------- */
   section('4. Messages sit in the right places');
@@ -177,9 +182,9 @@ try {
   section('5. A man joins the same city; Alice sees the counter move live');
   const bob = await newUser(browser, 'bob');
   await join(bob.page, { email: 'bob@example.com', gender: 'm', query: 'Bengaluru', pick: 'Bengaluru', about: 'Runs bad but enthusiastic pub quizzes.' });
-  check('Alice sees 1 man without refreshing', (await settled(a, 'men-count', 1)) === 1);
-  check('Bob sees 1 woman + 1 man', (await settled(bob.page, 'women-count', 1)) === 1 && (await settled(bob.page, 'men-count', 1)) === 1);
-  check('Bob is told his spot', await bob.page.getByTestId('welcome-flash').getByText(/first man in Bengaluru/).isVisible());
+  check('Alice sees 2 people without refreshing', (await settled(a, 'people-count', 2)) === 2);
+  check('Bob sees 2 people', (await settled(bob.page, 'people-count', 2)) === 2);
+  check('Bob is told his spot', await bob.page.getByTestId('welcome-flash').getByText(/2nd person to join Bengaluru/).isVisible());
   await shot(a, 'city-realtime-update');
 
   /* ---------------- 6. About page ---------------- */
@@ -219,7 +224,7 @@ try {
   await a.getByRole('button', { name: 'Close' }).click();
 
   /* ---------------- 7. You page: edit, move city ---------------- */
-  section('7. You page: edit the line, move to Pune (which exists with 38 women / 22 men)');
+  section('7. You page: edit the line, move to Pune (which exists with 60 people)');
   await a.getByRole('button', { name: 'You', exact: true }).click();
   await a.getByTestId('you-city').waitFor();
   await shot(a, 'you');
@@ -235,18 +240,21 @@ try {
   check('profile shows Pune', (await a.getByTestId('you-city').textContent()).startsWith('Pune'));
   const blr = await getDoc('cities/g1277333');
   const pune = await getDoc('cities/g1259229');
-  check('Bengaluru lost one woman (0 women, 1 man)', blr?.women === 0 && blr?.men === 1, JSON.stringify(blr));
-  check('Pune gained one woman (39 / 22)', pune?.women === 39 && pune?.men === 22, JSON.stringify(pune));
+  check('Bengaluru lost one person (total 1: Bob)', blr?.total === 1, JSON.stringify(blr));
+  check('Pune gained one person (61)', pune?.total === 61, JSON.stringify(pune));
   await a.waitForTimeout(3400);
   await a.getByRole('button', { name: 'Your city', exact: true }).click();
   check('city page now shows Pune, warming up', (await a.getByTestId('city-name').textContent()) === 'Pune' && (await a.getByTestId('mood').getAttribute('data-tone')) === 'warming');
-  check('warming message names the goal', await a.getByText(/50 women and 50 men/).isVisible());
-  check('nudge asks for the gender Pune needs most', await a.getByText(/could use a few more men most/).isVisible());
-  await settled(a, 'women-count', 39);
+  check('warming message says how many more are needed', await a.getByText(/39 more and Pune opens/).isVisible());
+  check('still says we are not ready yet', await a.getByText("We aren't ready yet").isVisible());
+  check('nudge asks to invite', await a.getByText(/Know someone in Pune/).isVisible());
+  await settled(a, 'people-count', 61);
+  await a.getByTestId('lb-me').waitFor({ timeout: 6000 }).catch(() => {});
+  check('Pune (61) ranks 11th, behind 8 busy cities, Mumbai and Delhi', /11/.test((await a.getByTestId('lb-me').textContent().catch(() => '')) ?? ''), await a.getByTestId('lb-me').textContent().catch(() => 'none'));
   await shot(a, 'city-warming');
 
   /* ---------------- 8. other moods ---------------- */
-  section('8. Other city moods: ready (Mumbai), one-sided (Delhi), custom town');
+  section('8. Other city moods: ready (Mumbai), almost (Delhi), custom town');
   const cara = await newUser(browser, 'cara');
   await join(cara.page, { email: 'cara@example.com', gender: 'f', query: 'Mumbai', pick: 'Mumbai', about: 'Chai first, plans later.' });
   check('Mumbai is ready, celebratory', (await cara.page.getByTestId('mood').getAttribute('data-tone')) === 'ready');
@@ -255,21 +263,21 @@ try {
 
   const dev = await newUser(browser, 'dev');
   await join(dev.page, { email: 'dev@example.com', gender: 'm', query: 'Delhi', pick: 'Delhi', about: 'Cyclist, cinephile.' });
-  await dev.page.getByText(/Waiting on a few more men/).waitFor({ timeout: 6000 }).catch(() => {});
-  check('Delhi waits on men', await dev.page.getByText(/Waiting on a few more men/).isVisible());
+  await dev.page.getByText(/18 more and Delhi opens/).waitFor({ timeout: 6000 }).catch(() => {});
+  check('Delhi is not ready, 18 more to go', await dev.page.getByText(/18 more and Delhi opens/).isVisible());
   await shot(dev.page, 'city-one-sided');
 
   const eli = await newUser(browser, 'eli');
   await join(eli.page, { email: 'eli@example.com', gender: 'm', query: 'Tiny Hill Town', pick: 'custom', about: 'Small town, big heart.' });
   const custom = await getDoc('cities/c_tiny-hill-town');
-  check('custom town became its own city with 1 man', custom?.men === 1 && custom?.women === 0, JSON.stringify(custom));
+  check('custom town became its own city with 1 person', custom?.total === 1, JSON.stringify(custom));
   check('first in a custom town is told so', await eli.page.getByText(/first one here/).isVisible());
   await shot(eli.page, 'city-custom-first');
 
   const fran = await newUser(browser, 'fran');
   await join(fran.page, { email: 'fran@example.com', gender: 'f', query: 'Tiny Hill Town', pick: 'custom', about: 'Gardener.' });
   const custom2 = await getDoc('cities/c_tiny-hill-town');
-  check('same typed name lands in the same city (1 woman, 1 man)', custom2?.women === 1 && custom2?.men === 1, JSON.stringify(custom2));
+  check('same typed name lands in the same city (2 people)', custom2?.total === 2, JSON.stringify(custom2));
   await eli.ctx.close();
   await fran.ctx.close();
   await cara.ctx.close();
@@ -320,14 +328,14 @@ try {
   await a.getByTestId('delete-password').fill('nope-nope');
   await a.getByTestId('confirm-delete').click();
   await a.getByRole('alert').waitFor();
-  check('wrong password does not delete', (await getDoc(`cities/g1259229`))?.women === before.women);
+  check('wrong password does not delete', (await getDoc(`cities/g1259229`))?.total === before.total);
   await a.getByTestId('delete-password').fill(PASSWORD);
   await a.getByTestId('confirm-delete').click();
   await a.getByText('Meet people the way you would').waitFor();
   await a.getByText(/account is deleted/).waitFor();
   await shot(a, 'deleted');
   const after = await getDoc('cities/g1259229');
-  check('Pune lost one woman (38 / 22)', after?.women === 38 && after?.men === 22, JSON.stringify(after));
+  check('Pune lost one person (60)', after?.total === 60, JSON.stringify(after));
   check('her feedback message is gone too', (await listDocs('feedback')).length === 0);
   const accounts = await authAccounts();
   check('login account is gone', !accounts.some((u) => u.email === 'alice@example.com'));
@@ -339,16 +347,15 @@ try {
   const cities = await listDocs('cities');
   let ok = true;
   for (const c of cities) {
-    const mine = users.filter((u) => u.cityId === c.id);
-    const w = mine.filter((u) => u.gender === 'f').length;
-    const m = mine.filter((u) => u.gender === 'm').length;
-    if (['g1277333', 'c_tiny-hill-town'].includes(c.id) && (c.women !== w || c.men !== m)) {
+    if (!['g1277333', 'c_tiny-hill-town'].includes(c.id)) continue;
+    const n = users.filter((u) => u.cityId === c.id).length;
+    if (c.total !== n) {
       ok = false;
-      log(`    mismatch ${c.id}: counter ${c.women}/${c.men} vs profiles ${w}/${m}`);
+      log(`    mismatch ${c.id}: counter ${c.total} vs profiles ${n}`);
     }
   }
   const blr2 = await getDoc('cities/g1277333');
-  check('Bengaluru counter = 0 women / 1 man (Bob only)', blr2?.women === 0 && blr2?.men === 1, JSON.stringify(blr2));
+  check('Bengaluru counter = 1 (Bob only)', blr2?.total === 1, JSON.stringify(blr2));
   check('counters of organically created cities match profiles', ok);
   await bob.ctx.close();
   await alice.ctx.close();

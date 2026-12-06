@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Owner-only metrics for Meet Cute. Runs on YOUR machine, reads Firestore + Auth directly.
+// Owner-only metrics for Winkle. Runs on YOUR machine, reads Firestore + Auth directly.
 // Nothing is hosted and nothing is tracked inside the app.
 //
 //   npm run metrics                      full report
@@ -16,7 +16,7 @@ import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
-const READY = Number(process.env.READY_PER_GENDER ?? 50); // keep in sync with src/config.ts
+const READY = Number(process.env.READY_TOTAL ?? 100); // people a city needs to open; keep in sync with src/config.ts
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 
@@ -68,10 +68,10 @@ for (const u of users) {
   byCity.set(u.cityId, c);
 }
 const rows = [...byCity.values()]
-  .map((c) => ({ ...c, total: c.f + c.m, ready: c.f >= READY && c.m >= READY, custom: c.id.startsWith('c_') }))
+  .map((c) => ({ ...c, total: c.f + c.m, ready: c.f + c.m >= READY, custom: c.id.startsWith('c_') }))
   .sort((a, b) => b.total - a.total);
 
-const progress = (c) => Math.min(c.f, READY) / READY / 2 + Math.min(c.m, READY) / READY / 2;
+const progress = (c) => Math.min(c.f + c.m, READY) / READY;
 const ready = rows.filter((c) => c.ready);
 const closest = rows.filter((c) => !c.ready).sort((a, b) => progress(b) - progress(a)).slice(0, 5);
 
@@ -79,9 +79,9 @@ const closest = rows.filter((c) => !c.ready).sort((a, b) => progress(b) - progre
 const drift = [];
 for (const c of cities) {
   const real = byCity.get(c.id) ?? { f: 0, m: 0 };
-  if (c.women !== real.f || c.men !== real.m) drift.push({ id: c.id, label: c.label, counter: `${c.women}W/${c.men}M`, actual: `${real.f}W/${real.m}M` });
+  if (c.total !== real.f + real.m) drift.push({ id: c.id, label: c.label, counter: String(c.total), actual: `${real.f + real.m} (${real.f}W/${real.m}M)` });
 }
-for (const r of rows) if (!cities.find((c) => c.id === r.id)) drift.push({ id: r.id, label: r.label, counter: 'missing', actual: `${r.f}W/${r.m}M` });
+for (const r of rows) if (!cities.find((c) => c.id === r.id)) drift.push({ id: r.id, label: r.label, counter: 'missing', actual: `${r.f + r.m} (${r.f}W/${r.m}M)` });
 
 /* ---------- signups per day (last 14) ---------- */
 const days = [];
@@ -103,7 +103,7 @@ for (const f of feedback) if (f.appVersion) versions[f.appVersion] = (versions[f
 /* ---------- print ---------- */
 const out = [];
 const p = (s = '') => out.push(s);
-p(`MEET CUTE METRICS  ${new Date().toISOString().slice(0, 16).replace('T', ' ')}  (${emulator ? 'local emulator' : projectId})`);
+p(`WINKLE METRICS  ${new Date().toISOString().slice(0, 16).replace('T', ' ')}  (${emulator ? 'local emulator' : projectId})`);
 p('='.repeat(72));
 p('\nPEOPLE');
 p(`  Joined (finished profile)   ${finished}`);
@@ -113,11 +113,11 @@ p(`  New: last 24h / 7d / 30d    ${within(1)} / ${within(7)} / ${within(30)}`);
 p('\nSIGNUPS, LAST 14 DAYS');
 for (const d of days) p(`  ${d.day}  ${pad(d.n, 4)}${bar(d.n, maxDay)}`);
 
-p(`\nCITIES  (a city opens at ${READY} women AND ${READY} men)`);
-p(`  ${pad('City', 38)}${pad('Women', 8)}${pad('Men', 8)}Status`);
+p(`\nCITIES  (a city opens at ${READY} people; the gender split below is for you only, never shown in the app)`);
+p(`  ${pad('City', 38)}${pad('People', 8)}${pad('Women', 8)}${pad('Men', 8)}Status`);
 for (const c of rows.slice(0, 15)) {
   const status = c.ready ? 'READY' : `${pct(progress(c) * 100, 100)}% of the way`;
-  p(`  ${pad(c.label.slice(0, 36) + (c.custom ? ' *' : ''), 38)}${pad(c.f, 8)}${pad(c.m, 8)}${status}`);
+  p(`  ${pad(c.label.slice(0, 36) + (c.custom ? ' *' : ''), 38)}${pad(c.total, 8)}${pad(c.f, 8)}${pad(c.m, 8)}${status}`);
 }
 if (rows.length > 15) p(`  ... and ${rows.length - 15} more cities`);
 if (rows.some((c) => c.custom)) p('  * custom city typed by a user (not in the list); check for duplicates/typos');
@@ -125,7 +125,7 @@ if (rows.some((c) => c.custom)) p('  * custom city typed by a user (not in the l
 p('\nRELEASE READINESS');
 p(ready.length ? `  Ready to open: ${ready.map((c) => c.label.split(',')[0]).join(', ')}` : '  No city has reached the threshold yet.');
 for (const c of closest) {
-  p(`  Closest: ${pad(c.label.split(',')[0], 16)} needs ${Math.max(0, READY - c.f)} more women, ${Math.max(0, READY - c.m)} more men`);
+  p(`  Closest: ${pad(c.label.split(',')[0], 16)} needs ${Math.max(0, READY - c.total)} more people`);
 }
 
 p('\nFEEDBACK');
