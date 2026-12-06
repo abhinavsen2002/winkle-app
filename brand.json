@@ -8,5 +8,6 @@
   "website": "https://winkle-app-ee780.web.app",
   "contactEmail": "hello@winkle.example",
   "webHost": "winkle-app-ee780.web.app",
+  "emailLinkInApp": false,
   "authHost": "winkle-app-ee780.firebaseapp.com"
 }

@@ -12,6 +12,8 @@ A small app (Android, iOS and web) that does one job: **gather the people who wa
 
 Brand name, tagline, app id, store links and contact email all live in [`brand.json`](brand.json).
 
+Passwordless email links work on the web app, but are hidden inside the Android/iOS apps because a tapped link would open the website instead of the app. The `emailLinkInApp` flag in `brand.json` (default `false`) controls this; flip it to `true` once Android App Links (`assetlinks.json`) and iOS Universal Links are set up and verified.
+
 ## Why it costs nothing to run
 
 | Piece | How |

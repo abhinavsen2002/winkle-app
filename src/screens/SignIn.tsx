@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BackButton } from '../components/ui';
+import { EMAIL_LINK_AVAILABLE } from '../config';
 import { friendly, sendReset, signIn } from '../lib/backend';
 
 export function SignIn({ onBack, onJoin, onLink }: { onBack: () => void; onJoin: () => void; onLink: () => void }) {
@@ -69,9 +70,11 @@ export function SignIn({ onBack, onJoin, onLink }: { onBack: () => void; onJoin:
       <button className="btn btn-primary" type="submit" disabled={!email || !password || busy}>
         {busy ? 'Signing in…' : 'Sign in'}
       </button>
-      <button className="btn btn-soft" type="button" style={{ marginTop: 8 }} onClick={onLink} data-testid="use-link">
-        Email me a sign-in link instead
-      </button>
+      {EMAIL_LINK_AVAILABLE && (
+        <button className="btn btn-soft" type="button" style={{ marginTop: 8 }} onClick={onLink} data-testid="use-link">
+          Email me a sign-in link instead
+        </button>
+      )}
       <button className="btn btn-ghost" type="button" style={{ marginTop: 4 }} onClick={onJoin}>
         New here? Join the community
       </button>

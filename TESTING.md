@@ -63,7 +63,7 @@ Tick each one. Note device, OS and what you saw for anything that fails.
 - [ ] About: vision, "Help your city grow", feedback and idea buttons work, privacy sheet opens.
 - [ ] You: edit your line and city. After moving city, the old city loses one person and the new one gains one. The welcome banner disappears.
 - [ ] Email link (web app only for now): choose "Email me a link instead", open the link from the email, and you land signed in. Opening it in a different browser asks you to confirm your email first.
-- [ ] Known gap: in the Android/iOS apps, tapped email links open the web app, not the app (native deep links are not built yet). Test link sign-in on the website.
+- [ ] Known gap: in the Android/iOS apps, tapped email links open the web app, not the app (native deep links are not built yet). So the email-link option is hidden inside the native apps: the `emailLinkInApp` flag in `brand.json` is `false`, and the Sign in / Join screens and the delete-account sheet show only the password flow there. Test link sign-in on the website. Flip the flag to `true` only once Android App Links (`assetlinks.json` with the release SHA-256) and iOS Universal Links are set up and verified.
 - [ ] Sign out and sign in. Wrong password gives a friendly error. "Forgot password" says a link is on its way.
 - [ ] Delete account: wrong password does not delete. The right password removes the login, profile and feedback, and the city count drops by one.
 

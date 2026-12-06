@@ -1,5 +1,6 @@
 // Everything you may want to tweak before launch lives here.
 
+import { Capacitor } from '@capacitor/core';
 import brand from '../brand.json';
 
 /** Public name, app id and store link all come from brand.json (the single source of truth for a rename). */
@@ -20,6 +21,13 @@ export const WEBSITE: string = brand.website.replace(/\/+$/, '');
 
 /** Where people can reach you (shown in the Privacy sheet). Replace before launch. */
 export const CONTACT_EMAIL: string = brand.contactEmail;
+
+/**
+ * Passwordless email links. Always on for the web app. In the Android/iOS apps a tapped link opens the website
+ * instead of the app until Android App Links / iOS Universal Links are set up, so it stays hidden there until
+ * `emailLinkInApp` in brand.json is flipped to true.
+ */
+export const EMAIL_LINK_AVAILABLE: boolean = !Capacitor.isNativePlatform() || brand.emailLinkInApp;
 
 const env = import.meta.env;
 

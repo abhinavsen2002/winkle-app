@@ -4,6 +4,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Toast, TabBar, handleBack, type Tab } from './components/ui';
 import { finishEmailLink, friendly, isEmailLink, loadProfile, savedLinkEmail, signOutUser, watchAuth, type FeedbackKind } from './lib/backend';
+import { EMAIL_LINK_AVAILABLE } from './config';
 import { shortCityName } from './lib/cities';
 import { welcomeFlash } from './lib/copy';
 import { shareInvite } from './lib/share';
@@ -157,14 +158,14 @@ export function App() {
     body = <ConfirmLinkEmail onSubmit={confirmLink} onCancel={() => setPendingLink(null)} error={linkError} busy={linkBusy} />;
   } else if (!user) {
     body =
-      entry === 'link-join' || entry === 'link-signin' ? (
+      EMAIL_LINK_AVAILABLE && (entry === 'link-join' || entry === 'link-signin') ? (
         <EmailLink
           key={entry}
           mode={entry === 'link-join' ? 'join' : 'signin'}
           onBack={() => setEntry('welcome')}
           onUsePassword={() => setEntry(entry === 'link-join' ? 'signup' : 'signin')}
         />
-      ) : entry === 'welcome' ? (
+      ) : entry === 'welcome' || entry === 'link-join' || entry === 'link-signin' ? (
         <Welcome onJoin={() => setEntry('signup')} onSignIn={() => setEntry('signin')} />
       ) : entry === 'signup' ? (
         <SignUp onBack={() => setEntry('welcome')} onSignIn={() => setEntry('signin')} onLink={() => setEntry('link-join')} />

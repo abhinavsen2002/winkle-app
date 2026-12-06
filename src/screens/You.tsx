@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CityPicker, Sheet } from '../components/ui';
-import { ABOUT_MAX } from '../config';
+import { ABOUT_MAX, EMAIL_LINK_AVAILABLE } from '../config';
 import { changeCity, deleteAccount, friendly, updateAbout } from '../lib/backend';
 import type { City, Profile } from '../types';
 
@@ -164,9 +164,11 @@ function DeleteSheet({ onClose, cityLabel, onDeleted }: { onClose: () => void; c
             <span className="label">Type your password to confirm</span>
             <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="delete-password" />
           </label>
-          <button className="link small" style={{ marginTop: 10 }} onClick={() => setNoPassword(true)} data-testid="delete-no-password">
-            I sign in with email links (no password)
-          </button>
+          {EMAIL_LINK_AVAILABLE && (
+            <button className="link small" style={{ marginTop: 10 }} onClick={() => setNoPassword(true)} data-testid="delete-no-password">
+              I sign in with email links (no password)
+            </button>
+          )}
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}

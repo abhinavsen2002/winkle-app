@@ -122,6 +122,8 @@ await snap('welcome');
 
 const email = `android${Date.now()}@example.com`;
 await app.clickText('button', '/Join the community/');
+await app.until('!!document.querySelector("[data-testid=email]")');
+check('sign-up screen has no "Email me a link" button in the APK (deep links not verified)', !(await app.exists('[data-testid=use-link]')) && !(await app.hasText('/email me a/i')));
 await app.fill('[data-testid=email]', email);
 await app.fill('[data-testid=password]', 'hunter22');
 await app.clickText('label', '/18 or older/');
