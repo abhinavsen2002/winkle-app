@@ -3,13 +3,14 @@ import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Toast, TabBar, handleBack, type Tab } from './components/ui';
-import { loadProfile, signOutUser, watchAuth, type FeedbackKind } from './lib/backend';
+import { finishEmailLink, friendly, isEmailLink, loadProfile, savedLinkEmail, signOutUser, watchAuth, type FeedbackKind } from './lib/backend';
 import { shortCityName } from './lib/cities';
 import { welcomeFlash } from './lib/copy';
 import { shareInvite } from './lib/share';
 import { About } from './screens/About';
 import { AboutYou } from './screens/AboutYou';
 import { CityHome } from './screens/CityHome';
+import { ConfirmLinkEmail, EmailLink } from './screens/EmailLink';
 import { FeedbackSheet, PrivacySheet } from './screens/Sheets';
 import { SignIn } from './screens/SignIn';
 import { SignUp } from './screens/SignUp';
@@ -18,7 +19,7 @@ import { You } from './screens/You';
 import { Mark } from './components/art';
 import type { AuthUser, Profile } from './types';
 
-type Entry = 'welcome' | 'signup' | 'signin';
+type Entry = 'welcome' | 'signup' | 'signin' | 'link-join' | 'link-signin';
 type Overlay = { kind: 'feedback'; initial: FeedbackKind } | { kind: 'privacy' } | null;
 
 export function App() {
@@ -30,6 +31,9 @@ export function App() {
   const [toast, setToast] = useState('');
   const [flash, setFlash] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [pendingLink, setPendingLink] = useState<string | null>(null); // a sign-in link opened without a saved email
+  const [linkError, setLinkError] = useState('');
+  const [linkBusy, setLinkBusy] = useState(false);
 
   const say = useCallback((t: string) => setToast(t), []);
   const clearToast = useCallback(() => setToast(''), []);
@@ -51,6 +55,45 @@ export function App() {
       live = false;
     };
   }, [user]);
+
+  /* passwordless: finish signing in when an emailed link brings us here (browser address or app link) */
+  const handleLink = useCallback(
+    async (href: string) => {
+      if (!isEmailLink(href)) return;
+      const saved = savedLinkEmail();
+      if (!saved) return setPendingLink(href);
+      try {
+        await finishEmailLink(href, saved);
+      } catch (e) {
+        say(friendly(e));
+      }
+    },
+    [say],
+  );
+  useEffect(() => {
+    void handleLink(location.href);
+    if (isEmailLink(location.href)) history.replaceState(null, '', location.pathname); // don't retry on refresh
+  }, [handleLink]);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const sub = CapApp.addListener('appUrlOpen', ({ url }) => void handleLink(url));
+    return () => {
+      sub.then((s) => s.remove());
+    };
+  }, [handleLink]);
+
+  const confirmLink = async (email: string) => {
+    if (!pendingLink) return;
+    setLinkBusy(true);
+    setLinkError('');
+    try {
+      await finishEmailLink(pendingLink, email);
+      setPendingLink(null);
+    } catch (e) {
+      setLinkError(friendly(e));
+    }
+    setLinkBusy(false);
+  };
 
   /* native chrome */
   useEffect(() => {
@@ -110,14 +153,23 @@ export function App() {
         </button>
       </div>
     );
+  } else if (!user && pendingLink) {
+    body = <ConfirmLinkEmail onSubmit={confirmLink} onCancel={() => setPendingLink(null)} error={linkError} busy={linkBusy} />;
   } else if (!user) {
     body =
-      entry === 'welcome' ? (
+      entry === 'link-join' || entry === 'link-signin' ? (
+        <EmailLink
+          key={entry}
+          mode={entry === 'link-join' ? 'join' : 'signin'}
+          onBack={() => setEntry('welcome')}
+          onUsePassword={() => setEntry(entry === 'link-join' ? 'signup' : 'signin')}
+        />
+      ) : entry === 'welcome' ? (
         <Welcome onJoin={() => setEntry('signup')} onSignIn={() => setEntry('signin')} />
       ) : entry === 'signup' ? (
-        <SignUp onBack={() => setEntry('welcome')} onSignIn={() => setEntry('signin')} />
+        <SignUp onBack={() => setEntry('welcome')} onSignIn={() => setEntry('signin')} onLink={() => setEntry('link-join')} />
       ) : (
-        <SignIn onBack={() => setEntry('welcome')} onJoin={() => setEntry('signup')} />
+        <SignIn onBack={() => setEntry('welcome')} onJoin={() => setEntry('signup')} onLink={() => setEntry('link-signin')} />
       );
   } else if (!profile) {
     body = (

@@ -87,7 +87,7 @@ export function PrivacySheet({ onClose }: { onClose: () => void }) {
 
         <h3>What we collect</h3>
         <ul>
-          <li>Your email and password (the password is handled by Google&rsquo;s sign-in service; we never see it).</li>
+          <li>Your email, and a password if you choose one (handled by Google&rsquo;s sign-in service; we never see it). You can also sign in with an emailed link instead.</li>
           <li>Whether you&rsquo;re a woman or a man (private, never shown to anyone), your city, and the one line you write about yourself.</li>
           <li>Any feedback you choose to send.</li>
         </ul>

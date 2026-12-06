@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { IconInfo } from '../components/icons';
-import { CityPicker, Steps } from '../components/ui';
+import { Check, CityPicker, Steps } from '../components/ui';
 import { ABOUT_MAX } from '../config';
-import { createProfile, friendly } from '../lib/backend';
+import { createProfile, forgetAdult, friendly, isAdultConfirmed } from '../lib/backend';
 import type { City, Gender } from '../types';
 
 export function AboutYou({
@@ -22,7 +22,9 @@ export function AboutYou({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const valid = gender && city && about.trim().length >= 1;
+  // People who signed in with an emailed link may not have been asked their age yet.
+  const [adult, setAdult] = useState(isAdultConfirmed());
+  const valid = gender && city && about.trim().length >= 1 && adult;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,6 +33,7 @@ export function AboutYou({
     setError('');
     try {
       const spot = await createProfile(uid, { gender: gender!, city: city!, about });
+      forgetAdult();
       onCreated({ cityName: city!.name, spot });
     } catch (err) {
       setError(friendly(err));
@@ -82,6 +85,12 @@ export function AboutYou({
           <span>{about.length}/{ABOUT_MAX}</span>
         </span>
       </label>
+
+      {!isAdultConfirmed() && (
+        <Check checked={adult} onChange={setAdult} id="adult-about">
+          I&rsquo;m 18 or older
+        </Check>
+      )}
 
       <div className="note" style={{ marginTop: 18 }} role="note">
         <IconInfo size={20} />

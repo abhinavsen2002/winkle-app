@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { BackButton, Check, Steps } from '../components/ui';
-import { friendly, signUp } from '../lib/backend';
+import { friendly, rememberAdult, signUp } from '../lib/backend';
 
-export function SignUp({ onBack, onSignIn }: { onBack: () => void; onSignIn: () => void }) {
+export function SignUp({ onBack, onSignIn, onLink }: { onBack: () => void; onSignIn: () => void; onLink: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [adult, setAdult] = useState(false);
@@ -17,6 +17,7 @@ export function SignUp({ onBack, onSignIn }: { onBack: () => void; onSignIn: () 
     setBusy(true);
     setError('');
     try {
+      rememberAdult();
       await signUp(email, password); // the app moves on by itself once we're signed in
     } catch (err) {
       setError(friendly(err));
@@ -55,6 +56,9 @@ export function SignUp({ onBack, onSignIn }: { onBack: () => void; onSignIn: () 
       <div className="grow" style={{ minHeight: 24 }} />
       <button className="btn btn-primary" type="submit" disabled={!valid || busy}>
         {busy ? 'Creating…' : 'Continue'}
+      </button>
+      <button className="btn btn-soft" type="button" style={{ marginTop: 8 }} onClick={onLink} data-testid="use-link">
+        Skip the password: email me a link
       </button>
       <button className="btn btn-ghost" type="button" style={{ marginTop: 4 }} onClick={onSignIn}>
         I already have an account

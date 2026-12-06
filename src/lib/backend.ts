@@ -1,6 +1,9 @@
 import {
   EmailAuthProvider,
   createUserWithEmailAndPassword,
+  isSignInWithEmailLink,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
   deleteUser,
   onAuthStateChanged,
   reauthenticateWithCredential,
@@ -27,7 +30,8 @@ import {
   type DocumentReference,
   type Transaction,
 } from 'firebase/firestore';
-import { APP_VERSION } from '../config';
+import { Capacitor } from '@capacitor/core';
+import { APP_VERSION, WEBSITE } from '../config';
 import type { AuthUser, City, CityStats, Gender, LeaderRow, Profile } from '../types';
 import { auth, db } from './firebase';
 
@@ -50,6 +54,14 @@ export function friendly(e: unknown): string {
     case 'auth/user-not-found':
     case 'auth/invalid-login-credentials':
       return "That email and password don't match. Want to try again?";
+    case 'auth/invalid-action-code':
+    case 'auth/expired-action-code':
+      return 'That link has expired or was already used. Please ask for a new one.';
+    case 'auth/requires-recent-login':
+      return 'For your safety, please sign out and sign back in, then try again.';
+    case 'auth/unauthorized-continue-uri':
+    case 'auth/invalid-continue-uri':
+      return "We couldn't send the link from here yet. Please use a password for now.";
     case 'auth/too-many-requests':
       return 'Too many tries. Please wait a minute and try again.';
     case 'auth/network-request-failed':
@@ -75,6 +87,35 @@ export async function signUp(email: string, password: string): Promise<void> {
 
 export async function signIn(email: string, password: string): Promise<void> {
   await signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+/* ---------- passwordless: sign in with an emailed link ---------- */
+
+const EMAIL_KEY = 'winkle.emailForSignIn';
+const AGE_KEY = 'winkle.age18';
+
+/** Remember that this person ticked "I'm 18 or older" (the link may be opened in another tab). */
+export const rememberAdult = () => localStorage.setItem(AGE_KEY, '1');
+export const isAdultConfirmed = () => localStorage.getItem(AGE_KEY) === '1';
+export const forgetAdult = () => localStorage.removeItem(AGE_KEY);
+export const savedLinkEmail = () => localStorage.getItem(EMAIL_KEY) ?? '';
+
+/** Where the emailed link brings you back to: the web app (it works in any browser, and apps open it via app links). */
+function linkReturnUrl(): string {
+  if (Capacitor.isNativePlatform()) return `${WEBSITE}/app/`;
+  return `${location.origin}${import.meta.env.BASE_URL}`;
+}
+
+export async function sendSignInLink(email: string): Promise<void> {
+  await sendSignInLinkToEmail(auth, email.trim(), { url: linkReturnUrl(), handleCodeInApp: true });
+  localStorage.setItem(EMAIL_KEY, email.trim());
+}
+
+export const isEmailLink = (href: string): boolean => isSignInWithEmailLink(auth, href);
+
+export async function finishEmailLink(href: string, email: string): Promise<void> {
+  await signInWithEmailLink(auth, email.trim(), href);
+  localStorage.removeItem(EMAIL_KEY);
 }
 
 export async function sendReset(email: string): Promise<void> {
@@ -212,10 +253,20 @@ export async function sendFeedback(uid: string, kind: FeedbackKind, message: str
 
 /* ---------- delete account (Play Store requires this in-app) ---------- */
 
-export async function deleteAccount(password: string): Promise<void> {
+/** Firebase only lets a login be deleted soon after signing in. Check that BEFORE we delete anything. */
+const FRESH_MS = 4 * 60 * 1000;
+
+export async function deleteAccount(password: string | null): Promise<void> {
   const user = auth.currentUser;
   if (!user || !user.email) throw new FriendlyError('Please sign in again first.');
-  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  if (password) {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  } else {
+    const t = await user.getIdTokenResult(true);
+    if (Date.now() - new Date(t.authTime).getTime() > FRESH_MS) {
+      throw new FriendlyError('For your safety, please sign out, sign back in with an email link, and then delete your account right away.');
+    }
+  }
 
   // 1. your feedback messages
   const mine = await getDocs(query(collection(db, 'feedback'), where('uid', '==', user.uid)));

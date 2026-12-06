@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BackButton } from '../components/ui';
 import { friendly, sendReset, signIn } from '../lib/backend';
 
-export function SignIn({ onBack, onJoin }: { onBack: () => void; onJoin: () => void }) {
+export function SignIn({ onBack, onJoin, onLink }: { onBack: () => void; onJoin: () => void; onLink: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -68,6 +68,9 @@ export function SignIn({ onBack, onJoin }: { onBack: () => void; onJoin: () => v
       <div className="grow" style={{ minHeight: 24 }} />
       <button className="btn btn-primary" type="submit" disabled={!email || !password || busy}>
         {busy ? 'Signing in…' : 'Sign in'}
+      </button>
+      <button className="btn btn-soft" type="button" style={{ marginTop: 8 }} onClick={onLink} data-testid="use-link">
+        Email me a sign-in link instead
       </button>
       <button className="btn btn-ghost" type="button" style={{ marginTop: 4 }} onClick={onJoin}>
         New here? Join the community

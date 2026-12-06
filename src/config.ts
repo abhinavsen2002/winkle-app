@@ -16,7 +16,7 @@ export const FEEDBACK_MAX = 2000;
 
 export const STORE_URL: string = brand.storeUrl;
 /** Public website (empty until you have one). Used in invite messages. */
-export const WEBSITE: string = brand.website;
+export const WEBSITE: string = brand.website.replace(/\/+$/, '');
 
 /** Where people can reach you (shown in the Privacy sheet). Replace before launch. */
 export const CONTACT_EMAIL: string = brand.contactEmail;

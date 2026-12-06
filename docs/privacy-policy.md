@@ -9,7 +9,7 @@ Winkle ("we") is a small beta app (Android, iOS and web) that gathers people cit
 **The short version:** we keep your email, your gender, your city and one line about you. Nobody else can see your gender, your line or your email. Everyone signed in can see how many people are in each city, never who they are. No ads, no tracking, no selling data. You can delete everything inside the app.
 
 ## What we collect
-- **Email and password.** The password is handled by Google's Firebase Authentication; we never see it.
+- **Email, and optionally a password.** You can sign in with a password or with a one-time link we email you. Any password is handled by Google's Firebase Authentication; we never see it.
 - **Gender.** Private. Never shown to anyone, never published as a men or women count.
 - **City you choose** (this is the only "approximate location" we hold; it is picked by you, not read from your device).
 - **One line about yourself.** Private; only you (and us, to run the service) can read it.
@@ -34,7 +34,7 @@ On Google Firebase (Authentication and Cloud Firestore), over encrypted connecti
 City names come from [GeoNames](https://www.geonames.org/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Keeping and deleting your data
-Your data stays until you delete it. In the app: **You → Delete my account** (you re-enter your password). This removes your profile, your feedback and your login, and lowers your city's count by one. You can also email us from your sign-up address. See [account-deletion.md](account-deletion.md). You can also ask us for a copy of your data or to correct it.
+Your data stays until you delete it. In the app: **You → Delete my account** (you re-enter your password, or, if you use email links only, you must have signed in within the last few minutes). This removes your profile, your feedback and your login, and lowers your city's count by one. You can also email us from your sign-up address. See [account-deletion.md](account-deletion.md). You can also ask us for a copy of your data or to correct it.
 
 ## Children
 Winkle is only for people 18 and over. If you believe someone under 18 has an account, tell us and we will remove it.

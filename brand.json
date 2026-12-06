@@ -5,6 +5,8 @@
   "appId": "app.sayhicity.beta",
   "storeUrl": "https://play.google.com/store/apps/details?id=app.sayhicity.beta",
   "appStoreUrl": "",
-  "website": "",
-  "contactEmail": "hello@winkle.example"
+  "website": "https://winkle-app-ee780.web.app",
+  "contactEmail": "hello@winkle.example",
+  "webHost": "winkle-app-ee780.web.app",
+  "authHost": "winkle-app-ee780.firebaseapp.com"
 }

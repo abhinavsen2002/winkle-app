@@ -51,6 +51,19 @@ async function authAccounts() {
   return (await r.json()).userInfo ?? [];
 }
 
+
+/** The emulator "sends" emails by listing them here. Returns the sign-in code for the latest link sent to this address. */
+async function linkCodeFor(email) {
+  for (let i = 0; i < 20; i++) {
+    const r = await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-winkle/oobCodes', { headers: H });
+    const codes = ((await r.json()).oobCodes ?? []).filter((c) => c.email === email && c.requestType === 'EMAIL_SIGNIN');
+    if (codes.length) return codes[codes.length - 1].oobCode;
+    await new Promise((res) => setTimeout(res, 300));
+  }
+  return null;
+}
+const linkUrl = (code) => `${APP}/?apiKey=demo-key&oobCode=${code}&mode=signIn&lang=en`;
+
 /* ---------- processes ---------- */
 const procs = [];
 const start = (cmd, args) => {
@@ -200,7 +213,7 @@ try {
   await a.getByTestId('share-about').click();
   await a.getByText(/Invite copied/).waitFor();
   const clip = await a.evaluate(() => navigator.clipboard.readText());
-  check('share fallback copies a friendly invite with the store link', clip.includes(brand.name) && clip.includes(brand.storeUrl) && /Bengaluru/.test(clip), clip.slice(0, 80));
+  check('share fallback copies a friendly invite with the app link', clip.includes(brand.name) && clip.includes(brand.website || brand.storeUrl) && /Bengaluru/.test(clip), clip.slice(0, 80));
   await shot(a, 'about-shared-toast');
   await a.waitForTimeout(3400);
 
@@ -271,6 +284,7 @@ try {
   await join(eli.page, { email: 'eli@example.com', gender: 'm', query: 'Tiny Hill Town', pick: 'custom', about: 'Small town, big heart.' });
   const custom = await getDoc('cities/c_tiny-hill-town');
   check('custom town became its own city with 1 person', custom?.total === 1, JSON.stringify(custom));
+  await eli.page.getByText(/first one here/).waitFor({ timeout: 6000 }).catch(() => {});
   check('first in a custom town is told so', await eli.page.getByText(/first one here/).isVisible());
   await shot(eli.page, 'city-custom-first');
 
@@ -357,6 +371,112 @@ try {
   const blr2 = await getDoc('cities/g1277333');
   check('Bengaluru counter = 1 (Bob only)', blr2?.total === 1, JSON.stringify(blr2));
   check('counters of organically created cities match profiles', ok);
+
+  /* ---------------- 13. passwordless ---------------- */
+  section('13. Passwordless: sign up and sign in with an emailed link');
+  const gwen = await newUser(browser, 'gwen');
+  const g = gwen.page;
+  await g.getByRole('button', { name: 'Join the community' }).click();
+  await g.getByTestId('use-link').click();
+  check('link sign-up asks for email and the 18+ box (no password)', (await g.getByTestId('password').count()) === 0 && (await g.getByTestId('send-link').isDisabled()));
+  await g.getByTestId('email').fill('gwen@example.com');
+  check('still disabled without the 18+ box', await g.getByTestId('send-link').isDisabled());
+  await g.getByText(/18 or older/).click();
+  await shot(g, 'link-signup');
+  await g.getByTestId('send-link').click();
+  await g.getByTestId('link-sent').waitFor();
+  check('"check your email" screen names the address', await g.getByText('gwen@example.com').isVisible());
+  await shot(g, 'link-sent');
+  const code1 = await linkCodeFor('gwen@example.com');
+  check('a sign-in email was sent', !!code1);
+  await g.goto(linkUrl(code1));
+  await g.getByText('Tell us about').waitFor();
+  check('link signs her in and goes on to "About you"', true);
+  check('no second age question (she already ticked it)', (await g.locator('#adult-about').count()) === 0);
+  check('link is removed from the address bar', !g.url().includes('oobCode'));
+  await g.getByTestId('gender-f').click();
+  await g.getByTestId('city-input').fill('Pune');
+  await g.getByRole('option', { name: /^Pune/ }).first().click();
+  await g.getByTestId('about').fill('Passwordless and proud.');
+  await g.getByTestId('join').click();
+  await g.getByTestId('city-name').waitFor();
+  check('profile created, in Pune with 61 people', (await settled(g, 'people-count', 61)) === 61);
+
+  // the same link cannot be used twice
+  const reuse = await newUser(browser, 'reuse');
+  await reuse.page.goto(linkUrl(code1));
+  await reuse.page.getByTestId('confirm-email').fill('gwen@example.com');
+  await reuse.page.getByTestId('confirm-link').click();
+  await reuse.page.getByRole('alert').waitFor();
+  check('a used link is refused kindly', /expired or was already used/.test(await reuse.page.getByRole('alert').textContent()));
+  await reuse.ctx.close();
+
+  // sign out, then sign in with a link
+  await g.getByRole('button', { name: 'You', exact: true }).click();
+  await g.getByTestId('sign-out').click();
+  await g.getByRole('button', { name: 'I already have an account' }).click();
+  await g.getByTestId('use-link').click();
+  await g.getByTestId('email').fill('gwen@example.com');
+  await g.getByTestId('send-link').click();
+  await g.getByTestId('link-sent').waitFor();
+  const code2 = await linkCodeFor('gwen@example.com');
+  check('a new link is different from the first', !!code2 && code2 !== code1);
+  await g.goto(linkUrl(code2));
+  await g.getByTestId('city-name').waitFor();
+  check('signing in with a link lands straight on her city', (await g.getByTestId('city-name').textContent()) === 'Pune');
+  await shot(g, 'link-signed-in');
+
+  // opened on a different phone: asks for the email, and asks the age question
+  const hal = await newUser(browser, 'hal');
+  const halAsker = await newUser(browser, 'hal-asker');
+  await halAsker.page.getByRole('button', { name: 'Join the community' }).click();
+  await halAsker.page.getByTestId('use-link').click();
+  await halAsker.page.getByTestId('email').fill('hal@example.com');
+  await halAsker.page.getByText(/18 or older/).click();
+  await halAsker.page.getByTestId('send-link').click();
+  await halAsker.page.getByTestId('link-sent').waitFor();
+  const code3 = await linkCodeFor('hal@example.com');
+  await hal.page.goto(linkUrl(code3));
+  await hal.page.getByTestId('confirm-email').waitFor();
+  await shot(hal.page, 'link-confirm-email');
+  await hal.page.getByTestId('confirm-email').fill('wrong@example.com');
+  await hal.page.getByTestId('confirm-link').click();
+  await hal.page.getByRole('alert').waitFor();
+  check('wrong email on another device is refused', (await authAccounts()).every((u) => u.email !== 'hal@example.com'));
+  await hal.page.getByTestId('confirm-email').fill('hal@example.com');
+  await hal.page.getByTestId('confirm-link').click();
+  await hal.page.getByText('Tell us about').waitFor();
+  check('right email signs him in', (await authAccounts()).some((u) => u.email === 'hal@example.com'));
+  await hal.page.locator('#adult-about').waitFor({ timeout: 6000 }).catch(() => {});
+  const halAge = await hal.page.locator('#adult-about').count();
+  const halIds = await hal.page.locator('input[type=checkbox]').evaluateAll((els) => els.map((e) => e.id));
+  check('another device: age question is asked on "About you"', halAge === 1, `texts=${halAge} checkboxes=${JSON.stringify(halIds)}`);
+  await shot(hal.page, 'link-about-you-age');
+  await hal.page.getByTestId('gender-m').click();
+  await hal.page.getByTestId('city-input').fill('Pune');
+  await hal.page.getByRole('option', { name: /^Pune/ }).first().click();
+  await hal.page.getByTestId('about').fill('Borrowed phone.');
+  check('cannot join until the age box is ticked', await hal.page.getByTestId('join').isDisabled());
+  await hal.page.getByText(/18 or older/).click();
+  await hal.page.getByTestId('join').click();
+  await hal.page.getByTestId('city-name').waitFor();
+  check('then he joins', true);
+  await halAsker.ctx.close();
+  await hal.ctx.close();
+
+  // delete an account that has no password
+  await g.getByRole('button', { name: 'You', exact: true }).click();
+  await g.getByTestId('open-delete').click();
+  await g.getByTestId('delete-no-password').click();
+  await shot(g, 'delete-no-password');
+  check('delete sheet explains no password is needed', await g.getByTestId('delete-link-note').isVisible());
+  const before13 = await getDoc('cities/g1259229');
+  await g.getByTestId('confirm-delete').click();
+  await g.getByText(/account is deleted/).waitFor();
+  check('link-only account deleted right after signing in', !(await authAccounts()).some((u) => u.email === 'gwen@example.com'));
+  const after13 = await getDoc('cities/g1259229');
+  check('and Pune lost one person', after13?.total === before13.total - 1, `${before13?.total} -> ${after13?.total}`);
+  await gwen.ctx.close();
   await bob.ctx.close();
   await alice.ctx.close();
 } catch (e) {

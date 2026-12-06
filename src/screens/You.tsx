@@ -125,15 +125,17 @@ function EditSheet({ uid, profile, onClose, onSaved }: { uid: string; profile: P
 
 function DeleteSheet({ onClose, cityLabel, onDeleted }: { onClose: () => void; cityLabel: string; onDeleted: () => void }) {
   const [password, setPassword] = useState('');
+  const [noPassword, setNoPassword] = useState(false); // signs in with email links
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const ready = noPassword || !!password;
 
   const go = async () => {
-    if (!password || busy) return;
+    if (!ready || busy) return;
     setBusy(true);
     setError('');
     try {
-      await deleteAccount(password); // signs you out when done
+      await deleteAccount(noPassword ? null : password); // signs you out when done
       onDeleted();
     } catch (e) {
       setError(friendly(e));
@@ -147,12 +149,28 @@ function DeleteSheet({ onClose, cityLabel, onDeleted }: { onClose: () => void; c
       <p style={{ marginTop: 8, color: '#4b423b' }}>
         This permanently deletes your login and everything you told us, and takes you out of {cityLabel.split(',')[0]}&rsquo;s count. It can&rsquo;t be undone, though you&rsquo;re always welcome back.
       </p>
-      <label className="field">
-        <span className="label">Type your password to confirm</span>
-        <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="delete-password" />
-      </label>
+      {noPassword ? (
+        <>
+          <p className="small muted" style={{ marginTop: 14 }} data-testid="delete-link-note">
+            You sign in with email links, so there&rsquo;s no password to type. If you signed in a few minutes ago, you can delete now. If not, we&rsquo;ll ask you to sign in with a fresh link first.
+          </p>
+          <button className="link small" style={{ marginTop: 10 }} onClick={() => setNoPassword(false)}>
+            I do have a password
+          </button>
+        </>
+      ) : (
+        <>
+          <label className="field">
+            <span className="label">Type your password to confirm</span>
+            <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="delete-password" />
+          </label>
+          <button className="link small" style={{ marginTop: 10 }} onClick={() => setNoPassword(true)} data-testid="delete-no-password">
+            I sign in with email links (no password)
+          </button>
+        </>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn btn-primary" style={{ marginTop: 18, background: 'var(--danger)', boxShadow: 'none' }} disabled={!password || busy} onClick={go} data-testid="confirm-delete">
+      <button className="btn btn-primary" style={{ marginTop: 18, background: 'var(--danger)', boxShadow: 'none' }} disabled={!ready || busy} onClick={go} data-testid="confirm-delete">
         {busy ? 'Deleting…' : 'Delete everything'}
       </button>
       <button className="btn btn-ghost" style={{ marginTop: 4 }} onClick={onClose}>Keep my account</button>
