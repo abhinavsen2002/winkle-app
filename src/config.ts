@@ -31,14 +31,23 @@ export const EMAIL_LINK_AVAILABLE: boolean = !Capacitor.isNativePlatform() || br
 
 const env = import.meta.env;
 
+/**
+ * Test builds point at the local emulators: VITE_USE_EMULATOR=1 or VITE_EMULATOR_HOST=<host> (e.g. 10.0.2.2 for the Android emulator).
+ * They always use the throwaway `demo-winkle` project, even when a local .env.production holds the real project's values,
+ * so a test APK can never write to the live database by accident.
+ */
+const EMULATOR_BUILD = env.VITE_USE_EMULATOR === '1' || !!env.VITE_EMULATOR_HOST;
+
 /** Firebase web config (not secret; security comes from firestore.rules). */
-export const FIREBASE_CONFIG = {
-  apiKey: env.VITE_FIREBASE_API_KEY ?? 'demo-key',
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN ?? 'demo-winkle.firebaseapp.com',
-  projectId: env.VITE_FIREBASE_PROJECT_ID ?? 'demo-winkle',
-  appId: env.VITE_FIREBASE_APP_ID ?? '1:0:web:demo',
-};
+export const FIREBASE_CONFIG = EMULATOR_BUILD
+  ? { apiKey: 'demo-key', authDomain: 'demo-winkle.firebaseapp.com', projectId: 'demo-winkle', appId: '1:0:web:demo' }
+  : {
+      apiKey: env.VITE_FIREBASE_API_KEY ?? 'demo-key',
+      authDomain: env.VITE_FIREBASE_AUTH_DOMAIN ?? 'demo-winkle.firebaseapp.com',
+      projectId: env.VITE_FIREBASE_PROJECT_ID ?? 'demo-winkle',
+      appId: env.VITE_FIREBASE_APP_ID ?? '1:0:web:demo',
+    };
 
 /** `demo-*` project ids only ever talk to the local emulators. */
-export const USE_EMULATOR: boolean = env.VITE_USE_EMULATOR === '1' || FIREBASE_CONFIG.projectId.startsWith('demo-');
+export const USE_EMULATOR: boolean = EMULATOR_BUILD || FIREBASE_CONFIG.projectId.startsWith('demo-');
 export const EMULATOR_HOST: string = env.VITE_EMULATOR_HOST ?? 'localhost';

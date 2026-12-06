@@ -61,7 +61,7 @@ export function AboutYou({
             <span className="dot" /> Man
           </button>
         </div>
-        <p className="helper">Private. We never show it to anyone. It\u2019s only used later, for introductions. We ask once.</p>
+        <p className="helper">Private. We never show it to anyone. It&rsquo;s only used later, for introductions. We ask once.</p>
       </div>
 
       <div className="field">
