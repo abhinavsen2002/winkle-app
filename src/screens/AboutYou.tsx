@@ -62,6 +62,7 @@ export function AboutYou({
           </button>
         </div>
         <p className="helper">Private. We never show it to anyone. It&rsquo;s only used later, for introductions. We ask once.</p>
+        <p className="helper" style={{ marginTop: 2 }}>We don&rsquo;t support other genders yet. We&rsquo;re working on it.</p>
       </div>
 
       <div className="field">
