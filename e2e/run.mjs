@@ -1,19 +1,36 @@
 // End-to-end test: starts the Firebase emulators + the app, then drives it like a real person
 // (Chrome, phone-sized), checking the UI AND the database after each step. Saves screenshots.
 //
-//   npm run test:e2e
+//   npm run test:e2e                         (phone-sized Chrome, the default)
+//   E2E_VIEWPORT=desktop E2E_BROWSER=firefox npm run test:e2e
+//   npm run test:e2e:matrix                  (phone + desktop x every installed browser)
+//
+// E2E_VIEWPORT = mobile (390x844, default) | desktop (1280x800)
+// E2E_BROWSER  = chrome (system Chrome, default) | chromium | webkit | firefox
+// E2E_REUSE=1  = emulators + vite are already running (the matrix script does that)
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
+import AxeBuilder from '@axe-core/playwright';
 import { reset, seed, waitFor } from '../scripts/emu.mjs';
 
 const brand = JSON.parse(readFileSync(new URL('../brand.json', import.meta.url), 'utf8'));
 const APP = 'http://localhost:5173';
 const FS = 'http://127.0.0.1:8187/v1/projects/demo-winkle/databases/(default)/documents';
-const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url));
+const VIEWPORT = process.env.E2E_VIEWPORT ?? 'mobile';
+const BROWSER = process.env.E2E_BROWSER ?? 'chrome';
+const REUSE = process.env.E2E_REUSE === '1';
+const VIEWPORTS = { mobile: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
+if (!VIEWPORTS[VIEWPORT] || !['chrome', 'chromium', 'webkit', 'firefox'].includes(BROWSER)) {
+  console.error(`Unknown E2E_VIEWPORT=${VIEWPORT} or E2E_BROWSER=${BROWSER}`);
+  process.exit(2);
+}
+const COMBO = `${VIEWPORT}-${BROWSER}`;
+// phone + system Chrome is the reference run: its screenshots live directly in e2e/shots/
+const SHOTS = fileURLToPath(new URL(COMBO === 'mobile-chrome' ? './shots/' : `./shots/${COMBO}/`, import.meta.url));
 mkdirSync(SHOTS, { recursive: true });
-for (const f of readdirSync(SHOTS)) if (f.endsWith('.png')) rmSync(`${SHOTS}${f}`); // keep subfolders (site/) alone
+for (const f of readdirSync(SHOTS)) if (f.endsWith('.png')) rmSync(`${SHOTS}${f}`); // keep subfolders alone
 
 /* ---------- tiny test kit ---------- */
 let failures = 0;
@@ -24,6 +41,33 @@ function check(name, ok, extra = '') {
   log(`  ${ok ? '✓' : '✗ FAIL'} ${name}${!ok && extra ? `  (${extra})` : ''}`);
 }
 const section = (s) => log(`\n${s}`);
+/** Like isVisible(), but waits (up to 8s) for the element, so a check never races a realtime snapshot. */
+async function vis(locator, timeout = 8000) {
+  try {
+    await locator.first().waitFor({ state: 'visible', timeout });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Accessibility scan (axe). Serious/critical findings fail the run; lesser ones are only listed. */
+async function a11y(page, name) {
+  await page.waitForTimeout(700); // finish animations so contrast is measured on settled colours
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  for (const v of violations.filter((x) => !bad.includes(x))) log(`    (axe ${v.impact}) ${name}: ${v.id} on ${v.nodes.length} element(s)`);
+  check(`accessibility (axe): no serious/critical issues on ${name}`, bad.length === 0, bad.map((v) => `${v.id} x${v.nodes.length}: ${v.nodes.map((n) => `${n.target.join(' ')}${n.any[0]?.data?.contrastRatio ? ` [${n.any[0].data.fgColor} on ${n.any[0].data.bgColor}, ${n.any[0].data.contrastRatio}:1]` : ''}`).join('; ')}`).join(' | '));
+}
+
+/** Everything the browser complained about, so "no console errors / failed requests" can be asserted at the end. */
+const problems = [];
+const expectedProblem = (text, url) =>
+  // wrong password / existing email / used link: the sign-in service answers 400 on purpose, and the app shows a kind message
+  (/identitytoolkit|securetoken/.test(url) && /\b(400|401)\b/.test(text)) ||
+  // a live listener is cut when the page reloads or closes
+  /ERR_ABORTED|NS_BINDING_ABORTED|cancelled|Load request cancelled/i.test(text) ||
+  (/NS_BASE_STREAM_CLOSED/.test(text) && /Firestore\/(Listen|Write)\/channel/.test(url)); // Firefox's wording for the same thing
 async function shot(page, name) {
   await page.waitForTimeout(1200); // let animations settle
   await page.screenshot({ path: `${SHOTS}${String(++shotNo).padStart(2, '0')}-${name}.png` });
@@ -79,11 +123,10 @@ const PASSWORD = 'hunter22';
 
 async function newUser(browser, label) {
   const ctx = await browser.newContext({
-    viewport: { width: 412, height: 915 },
-    deviceScaleFactor: 2,
-    isMobile: true,
-    hasTouch: true,
-    permissions: ['clipboard-read', 'clipboard-write'],
+    viewport: VIEWPORTS[VIEWPORT],
+    deviceScaleFactor: VIEWPORT === 'mobile' ? 2 : 1,
+    ...(VIEWPORT === 'mobile' && BROWSER !== 'firefox' ? { isMobile: true, hasTouch: true } : {}),
+    ...(BROWSER === 'chrome' || BROWSER === 'chromium' ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}),
   });
   // headless Chrome has no real share sheet; exercise the clipboard fallback the web build uses
   await ctx.addInitScript(() => {
@@ -91,7 +134,22 @@ async function newUser(browser, label) {
     Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
   });
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => check(`no page errors (${label})`, false, e.message));
+  page.on('pageerror', (e) => {
+    // WebKit reports a live Firestore listener being cut by a page reload as a CORS-looking error; harmless
+    if (/Firestore\/(Listen|Write)\/channel.*access control checks/.test(e.message)) return;
+    check(`no page errors (${label})`, false, e.message);
+  });
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    if (!expectedProblem(m.text(), m.location().url ?? '')) problems.push(`[${label}] console: ${m.text().slice(0, 200)}`);
+  });
+  page.on('requestfailed', (r) => {
+    const why = r.failure()?.errorText ?? '';
+    if (!expectedProblem(why, r.url())) problems.push(`[${label}] request failed: ${r.method()} ${r.url().slice(0, 120)} ${why}`);
+  });
+  page.on('response', (r) => {
+    if (r.status() >= 400 && !expectedProblem(String(r.status()), r.url())) problems.push(`[${label}] HTTP ${r.status()}: ${r.url().slice(0, 120)}`);
+  });
   await page.goto(APP);
   return { ctx, page };
 }
@@ -103,6 +161,7 @@ async function join(page, { email, gender, query, pick, about, shots }) {
   if (shots) await shot(page, 'signup-empty-age');
   await page.getByText(/18 or older/).click();
   if (shots) await shot(page, 'signup-filled');
+  if (shots) await a11y(page, 'sign up (password)');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByText('Tell us about').waitFor();
   await page.getByTestId(gender === 'f' ? 'gender-f' : 'gender-m').click();
@@ -116,6 +175,18 @@ async function join(page, { email, gender, query, pick, about, shots }) {
   }
   await page.getByTestId('about').fill(about);
   if (shots) await shot(page, 'about-you-filled');
+  if (shots) await a11y(page, 'About you (18+ box, city picked)');
+  await page.waitForFunction(() => !document.querySelector('[data-testid="join"]')?.disabled, null, { timeout: 8000 }).catch(async () => {
+    // say WHY the form is not ready, then fail with a screenshot
+    const state = await page.evaluate(() => ({
+      gender: [...document.querySelectorAll('[data-testid^="gender-"]')].map((b) => `${b.dataset.testid}=${b.getAttribute('aria-pressed')}`).join(','),
+      city: document.querySelector('[data-testid="picked-city"]')?.textContent ?? 'none',
+      about: document.querySelector('[data-testid="about"]')?.value.length,
+      adultBox: document.querySelector('#adult-about')?.checked ?? 'n/a',
+    }));
+    await page.screenshot({ path: `${SHOTS}FAILED-join-disabled-${email}.png` });
+    throw new Error(`Join button stayed disabled for ${email}: ${JSON.stringify(state)}`);
+  });
   await page.getByTestId('join').click();
   await page.getByTestId('city-name').waitFor();
 }
@@ -132,16 +203,22 @@ async function settled(page, id, expected) {
 
 /* =========================================================================================== */
 
-const emu = start('npx', ['firebase', 'emulators:start', '--only', 'auth,firestore', '--project', 'demo-winkle']);
-emu.on('exit', (c) => c && log(`emulator exited ${c}`));
+log(`Browser: ${BROWSER}   viewport: ${VIEWPORT} (${VIEWPORTS[VIEWPORT].width}x${VIEWPORTS[VIEWPORT].height})`);
+if (!REUSE) {
+  const emu = start('npx', ['firebase', 'emulators:start', '--only', 'auth,firestore', '--project', 'demo-winkle']);
+  emu.on('exit', (c) => c && log(`emulator exited ${c}`));
+}
 await waitFor('http://127.0.0.1:8187');
 await waitFor('http://127.0.0.1:9099');
 await reset();
 await seed({ busy: true });
-start('npx', ['vite', '--port', '5173', '--strictPort']);
+if (!REUSE) start('npx', ['vite', '--port', '5173', '--strictPort']);
 await waitFor(APP);
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await { chrome: chromium, chromium, webkit, firefox }[BROWSER].launch({
+  headless: true,
+  ...(BROWSER === 'chrome' ? { channel: 'chrome' } : {}),
+});
 
 try {
   /* ---------------- 1. first impression ---------------- */
@@ -149,16 +226,17 @@ try {
   const alice = await newUser(browser, 'alice');
   const a = alice.page;
   await a.getByText('Meet people the way you would').waitFor();
-  check('vision one-liner shown', await a.getByText('Meet people the way you would').isVisible());
-  check('"no likes, no games, no ghosting" shown', await a.getByText('No likes. No games. No ghosting.').isVisible());
-  check('beta disclaimer shown BEFORE login', await a.getByText('BETA').isVisible());
-  check('disclaimer is kind and explains why', await a.getByText(/can.t introduce you to anyone just yet/).isVisible());
+  check('vision one-liner shown', await vis(a.getByText('Meet people the way you would')));
+  check('"no likes, no games, no ghosting" shown', await vis(a.getByText('No likes. No games. No ghosting.')));
+  check('beta disclaimer shown BEFORE login', await vis(a.getByText('BETA')));
+  check('disclaimer is kind and explains why', await vis(a.getByText(/can.t introduce you to anyone just yet/)));
   await shot(a, 'welcome');
+  await a11y(a, 'welcome');
 
   /* ---------------- 2. sign-up gate ---------------- */
   section('2. Sign-up asks only for what it needs, with an 18+ gate');
   await a.getByRole('button', { name: 'Join the community' }).click();
-  check('email use is explained', await a.getByText(/only use your email to log you in/).isVisible());
+  check('email use is explained', await vis(a.getByText(/only use your email to log you in/)));
   check('Continue is disabled until email + password + 18+', await a.getByRole('button', { name: 'Continue' }).isDisabled());
   await a.getByTestId('email').fill('alice@example.com');
   await a.getByTestId('password').fill(PASSWORD);
@@ -172,18 +250,20 @@ try {
   await join(a, { email: 'alice@example.com', gender: 'f', query: 'bangalore', pick: 'Bengaluru', about: 'Sunday-morning hiker, terrible cook, excellent listener.', shots: true });
   const noteSeen = true; // verified inside join(): the About-you screen is where the showcase note lives
   check('moved on to the city page', await a.getByTestId('city-name').textContent() === 'Bengaluru');
-  check('welcome flash greets the very first person', await a.getByTestId('welcome-flash').getByText(/very first person in Bengaluru/).isVisible());
-  check('says we are not ready yet', await a.getByText("We aren't ready yet").isVisible());
-  check('says why: it is lonely', await a.getByText("It's lonely here. We need more people to get started.").isVisible());
+  check('welcome flash greets the very first person', await vis(a.getByTestId('welcome-flash').getByText(/very first person in Bengaluru/)));
+  check('says we are not ready yet', await vis(a.getByText("We aren't ready yet")));
+  check('says why: it is lonely', await vis(a.getByText("It's lonely here. We need more people to get started.")));
   check('head count is 1', (await settled(a, 'people-count', 1)) === 1);
   const city = await getDoc('cities/g1277333');
   check('db city has only label + total = 1 (no gender counters)', city?.total === 1 && Object.keys(city).sort().join() === 'label,total', JSON.stringify(city));
   const body3 = await a.locator('body').innerText();
   check('gender split is never shown on the city page', !/\b(men|women)\b/i.test(body3), body3.match(/.{20}\b(men|women)\b.{20}/i)?.[0] ?? '');
+  await a.getByTestId('lb-row').nth(9).waitFor({ timeout: 8000 }).catch(() => {}); // the leaderboard loads separately from the head count
   check('leaderboard is shown, biggest city first', (await a.getByTestId('lb-row').count()) === 10 && /Testville 1/.test(await a.getByTestId('lb-row').first().textContent()));
   await a.getByTestId('lb-me').waitFor({ timeout: 6000 }).catch(() => {});
   check('your city is off the top 10, so your rank is shown (13th of 13)', /13/.test((await a.getByTestId('lb-me').textContent().catch(() => '')) ?? ''), await a.getByTestId('lb-me').textContent().catch(() => 'none'));
   await shot(a, 'city-first-person-lonely');
+  await a11y(a, 'city home (lonely)');
 
   /* ---------------- 4. showcase note was on About-you, not elsewhere ---------------- */
   section('4. Messages sit in the right places');
@@ -197,29 +277,35 @@ try {
   await join(bob.page, { email: 'bob@example.com', gender: 'm', query: 'Bengaluru', pick: 'Bengaluru', about: 'Runs bad but enthusiastic pub quizzes.' });
   check('Alice sees 2 people without refreshing', (await settled(a, 'people-count', 2)) === 2);
   check('Bob sees 2 people', (await settled(bob.page, 'people-count', 2)) === 2);
-  check('Bob is told his spot', await bob.page.getByTestId('welcome-flash').getByText(/2nd person to join Bengaluru/).isVisible());
+  check('Bob is told his spot', await vis(bob.page.getByTestId('welcome-flash').getByText(/2nd person to join Bengaluru/)));
   await shot(a, 'city-realtime-update');
 
   /* ---------------- 6. About page ---------------- */
   section('6. About page: vision, participation, feedback');
   await a.getByRole('button', { name: 'About', exact: true }).click();
   await a.getByText('What we').first().waitFor();
-  check('vision shown', await a.getByText('One person at a time').isVisible());
-  check('no ghosting shown', await a.getByText('No ghosting', { exact: true }).isVisible());
-  check('growth ideas shown', await a.getByText(/three friends/).isVisible());
-  check('feedback entry shown', await a.getByTestId('open-feedback').isVisible());
+  check('vision shown', await vis(a.getByText('One person at a time')));
+  check('no ghosting shown', await vis(a.getByText('No ghosting', { exact: true })));
+  check('growth ideas shown', await vis(a.getByText(/three friends/)));
+  check('feedback entry shown', await vis(a.getByTestId('open-feedback')));
   await shot(a, 'about');
+  await a11y(a, 'About');
 
   await a.getByTestId('share-about').click();
   await a.getByText(/Invite copied/).waitFor();
-  const clip = await a.evaluate(() => navigator.clipboard.readText());
-  check('share fallback copies a friendly invite with the app link', clip.includes(brand.name) && clip.includes(brand.website || brand.storeUrl) && /Bengaluru/.test(clip), clip.slice(0, 80));
+  if (BROWSER === 'chrome' || BROWSER === 'chromium') {
+    const clip = await a.evaluate(() => navigator.clipboard.readText());
+    check('share fallback copies a friendly invite with the app link', clip.includes(brand.name) && clip.includes(brand.website || brand.storeUrl) && /Bengaluru/.test(clip), clip.slice(0, 80));
+  } else {
+    log('  - (clipboard contents can only be read in Chromium; the "Invite copied" toast was checked)');
+  }
   await shot(a, 'about-shared-toast');
   await a.waitForTimeout(3400);
 
   await a.getByTestId('open-feedback').click();
   await a.getByText('Tell us anything').waitFor();
   await shot(a, 'feedback-sheet');
+  await a11y(a, 'feedback sheet');
   check('Send disabled while empty', await a.getByTestId('send-feedback').isDisabled());
   await a.getByRole('button', { name: 'Idea to grow' }).click();
   await a.getByTestId('feedback-text').fill('Post it in college hostel groups; people there are always awake at night.');
@@ -232,8 +318,9 @@ try {
 
   await a.getByTestId('open-privacy').click();
   await a.getByRole('heading', { name: 'Privacy & your data' }).waitFor();
-  check('privacy sheet explains data + deletion', await a.getByText(/Delete my account/).isVisible());
+  check('privacy sheet explains data + deletion', await vis(a.getByText(/Delete my account/)));
   await shot(a, 'privacy');
+  await a11y(a, 'privacy sheet');
   await a.getByRole('button', { name: 'Close' }).click();
 
   /* ---------------- 7. You page: edit, move city ---------------- */
@@ -241,6 +328,7 @@ try {
   await a.getByRole('button', { name: 'You', exact: true }).click();
   await a.getByTestId('you-city').waitFor();
   await shot(a, 'you');
+  await a11y(a, 'You');
   await a.getByTestId('edit-profile').click();
   await a.getByTestId('edit-about').fill('Hiker, bad cook, good listener. Recently moved!');
   await a.getByTestId('picked-city').getByRole('button', { name: 'Change' }).click();
@@ -249,6 +337,8 @@ try {
   await shot(a, 'edit-sheet');
   await a.getByTestId('save-profile').click();
   await a.getByText(/Saved/).waitFor();
+  // the "Saved" toast shows a moment before the profile is re-read from the database: wait for the screen to catch up
+  await a.waitForFunction(() => document.querySelector('[data-testid="you-about"]')?.textContent?.includes('Recently moved') && document.querySelector('[data-testid="you-city"]')?.textContent?.startsWith('Pune'), null, { timeout: 8000 }).catch(() => {});
   check('profile shows the new line', (await a.getByTestId('you-about').textContent()).includes('Recently moved'));
   check('profile shows Pune', (await a.getByTestId('you-city').textContent()).startsWith('Pune'));
   const blr = await getDoc('cities/g1277333');
@@ -257,27 +347,30 @@ try {
   check('Pune gained one person (61)', pune?.total === 61, JSON.stringify(pune));
   await a.waitForTimeout(3400);
   await a.getByRole('button', { name: 'Your city', exact: true }).click();
+  await settled(a, 'people-count', 61);
   check('city page now shows Pune, warming up', (await a.getByTestId('city-name').textContent()) === 'Pune' && (await a.getByTestId('mood').getAttribute('data-tone')) === 'warming');
-  check('warming message says how many more are needed', await a.getByText(/39 more and Pune opens/).isVisible());
-  check('still says we are not ready yet', await a.getByText("We aren't ready yet").isVisible());
-  check('nudge asks to invite', await a.getByText(/Know someone in Pune/).isVisible());
+  check('warming message says how many more are needed', await vis(a.getByText(/39 more and Pune opens/)));
+  check('still says we are not ready yet', await vis(a.getByText("We aren't ready yet")));
+  check('nudge asks to invite', await vis(a.getByText(/Know someone in Pune/)));
   await settled(a, 'people-count', 61);
   await a.getByTestId('lb-me').waitFor({ timeout: 6000 }).catch(() => {});
   check('Pune (61) ranks 11th, behind 8 busy cities, Mumbai and Delhi', /11/.test((await a.getByTestId('lb-me').textContent().catch(() => '')) ?? ''), await a.getByTestId('lb-me').textContent().catch(() => 'none'));
   await shot(a, 'city-warming');
+  await a11y(a, 'city home (warming, leaderboard rank)');
 
   /* ---------------- 8. other moods ---------------- */
   section('8. Other city moods: ready (Mumbai), almost (Delhi), custom town');
   const cara = await newUser(browser, 'cara');
   await join(cara.page, { email: 'cara@example.com', gender: 'f', query: 'Mumbai', pick: 'Mumbai', about: 'Chai first, plans later.' });
   check('Mumbai is ready, celebratory', (await cara.page.getByTestId('mood').getAttribute('data-tone')) === 'ready');
-  check('ready message', await cara.page.getByText(/enough of us/).isVisible());
+  check('ready message', await vis(cara.page.getByText(/enough of us/)));
   await shot(cara.page, 'city-ready');
+  await a11y(cara.page, 'city home (ready)');
 
   const dev = await newUser(browser, 'dev');
   await join(dev.page, { email: 'dev@example.com', gender: 'm', query: 'Delhi', pick: 'Delhi', about: 'Cyclist, cinephile.' });
   await dev.page.getByText(/18 more and Delhi opens/).waitFor({ timeout: 6000 }).catch(() => {});
-  check('Delhi is not ready, 18 more to go', await dev.page.getByText(/18 more and Delhi opens/).isVisible());
+  check('Delhi is not ready, 18 more to go', await vis(dev.page.getByText(/18 more and Delhi opens/)));
   await shot(dev.page, 'city-one-sided');
 
   const eli = await newUser(browser, 'eli');
@@ -285,7 +378,7 @@ try {
   const custom = await getDoc('cities/c_tiny-hill-town');
   check('custom town became its own city with 1 person', custom?.total === 1, JSON.stringify(custom));
   await eli.page.getByText(/first one here/).waitFor({ timeout: 6000 }).catch(() => {});
-  check('first in a custom town is told so', await eli.page.getByText(/first one here/).isVisible());
+  check('first in a custom town is told so', await vis(eli.page.getByText(/first one here/)));
   await shot(eli.page, 'city-custom-first');
 
   const fran = await newUser(browser, 'fran');
@@ -313,6 +406,7 @@ try {
   await a.getByRole('alert').waitFor();
   check('wrong password gets a friendly error', /don.t match/.test(await a.getByRole('alert').textContent()));
   await shot(a, 'signin-error');
+  await a11y(a, 'sign in (with error)');
   await a.getByRole('button', { name: 'Forgot your password?' }).click();
   await a.getByText(/reset link is on its way/).waitFor();
   check('password reset is offered', true);
@@ -339,6 +433,7 @@ try {
   await a.getByRole('button', { name: 'You', exact: true }).click();
   await a.getByTestId('open-delete').click();
   await shot(a, 'delete-sheet');
+  await a11y(a, 'delete account sheet');
   await a.getByTestId('delete-password').fill('nope-nope');
   await a.getByTestId('confirm-delete').click();
   await a.getByRole('alert').waitFor();
@@ -383,9 +478,10 @@ try {
   check('still disabled without the 18+ box', await g.getByTestId('send-link').isDisabled());
   await g.getByText(/18 or older/).click();
   await shot(g, 'link-signup');
+  await a11y(g, 'sign up by email link');
   await g.getByTestId('send-link').click();
   await g.getByTestId('link-sent').waitFor();
-  check('"check your email" screen names the address', await g.getByText('gwen@example.com').isVisible());
+  check('"check your email" screen names the address', await vis(g.getByText('gwen@example.com')));
   await shot(g, 'link-sent');
   const code1 = await linkCodeFor('gwen@example.com');
   check('a sign-in email was sent', !!code1);
@@ -447,7 +543,7 @@ try {
   await hal.page.getByTestId('confirm-link').click();
   await hal.page.getByText('Tell us about').waitFor();
   check('right email signs him in', (await authAccounts()).some((u) => u.email === 'hal@example.com'));
-  await hal.page.locator('#adult-about').waitFor({ timeout: 6000 }).catch(() => {});
+  await hal.page.locator('#adult-about').waitFor({ state: 'attached', timeout: 6000 }).catch(() => {}); // the real <input> is visually hidden behind the custom box
   const halAge = await hal.page.locator('#adult-about').count();
   const halIds = await hal.page.locator('input[type=checkbox]').evaluateAll((els) => els.map((e) => e.id));
   check('another device: age question is asked on "About you"', halAge === 1, `texts=${halAge} checkboxes=${JSON.stringify(halIds)}`);
@@ -469,7 +565,7 @@ try {
   await g.getByTestId('open-delete').click();
   await g.getByTestId('delete-no-password').click();
   await shot(g, 'delete-no-password');
-  check('delete sheet explains no password is needed', await g.getByTestId('delete-link-note').isVisible());
+  check('delete sheet explains no password is needed', await vis(g.getByTestId('delete-link-note')));
   const before13 = await getDoc('cities/g1259229');
   await g.getByTestId('confirm-delete').click();
   await g.getByText(/account is deleted/).waitFor();
@@ -479,6 +575,11 @@ try {
   await gwen.ctx.close();
   await bob.ctx.close();
   await alice.ctx.close();
+
+  /* ---------------- 14. the browser stayed quiet ---------------- */
+  section('14. No console errors, page errors or failed requests (other than the deliberate wrong-password 400s)');
+  check('browser console + network clean', problems.length === 0, '');
+  for (const p of problems) log(`    ${p}`);
 } catch (e) {
   failures++;
   console.error('\nTEST CRASHED:', e);

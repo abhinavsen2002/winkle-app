@@ -20,7 +20,9 @@
     "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease",
     "ios:sync": "node scripts/sync-brand.mjs && node scripts/sync-brand-ios.mjs && npm run build && cap sync ios",
     "metrics": "node scripts/metrics.mjs",
-    "metrics:demo": "firebase emulators:exec --only auth,firestore --project demo-winkle \"node scripts/metrics-demo.mjs\""
+    "metrics:demo": "firebase emulators:exec --only auth,firestore --project demo-winkle \"node scripts/metrics-demo.mjs\"",
+    "test:e2e:matrix": "node e2e/matrix.mjs",
+    "test:live": "node e2e/live-smoke.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^7.1.2",
@@ -33,6 +35,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@capacitor/android": "^7.6.11",
     "@capacitor/cli": "^7.6.11",
     "@capacitor/ios": "^7.6.11",

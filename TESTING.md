@@ -27,7 +27,25 @@ npm run test:rules     # database security rules (35 tests)
 npm run test:e2e       # full web flow in Chrome, 70+ checks, screenshots in e2e/shots/
 ```
 
-All four must pass. Expect `test:e2e` to take about 90 seconds. If a port is busy (8187, 9099, 5173), stop the old Firebase emulator and rerun.
+All four must pass. Expect `test:e2e` to take about 2 minutes. If a port is busy (8187, 9099, 5173), stop the old Firebase emulator and rerun (`pkill -f cloud-firestore-emulator; pkill -f 'vite --port 5173'`).
+
+More browser coverage (Playwright, with automatic accessibility scans by axe):
+
+```bash
+npm run test:e2e:matrix                                  # phone (390x844) + desktop (1280x800) in Chrome, Chromium, WebKit, Firefox
+E2E_VIEWPORT=desktop E2E_BROWSER=firefox npm run test:e2e   # one combination
+npx playwright-core install chromium webkit firefox      # one-time download of the extra browsers (optional; missing ones are skipped)
+```
+
+Every run checks: no console errors or failed requests, no men/women numbers on screen, and serious/critical axe accessibility findings fail the run. Screenshots go to `e2e/shots/` (phone + Chrome) and `e2e/shots/<viewport>-<browser>/`.
+
+Against the real, deployed site (free tier, creates and then deletes one throwaway user in a made-up test city, then proves nothing is left behind using your `firebase login`):
+
+```bash
+npm run test:live          # LIVE_URL=... to point it somewhere else; screenshots in e2e/shots/live/
+```
+
+Email-link sign-in cannot be tested live (no inbox); the local e2e covers it against the emulator.
 
 ## Try it by hand (web, 2 minutes)
 
