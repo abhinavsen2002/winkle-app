@@ -1,0 +1,4 @@
+12-06 23:43:38.795 29237 29237 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-06 23:43:38.800 10443 10681 I ActivityManager: Process com.google.android.bluetooth (pid 29237) has died: fg  SVC 
+12-06 23:43:58.477 30319 30319 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-06 23:43:58.484 10443 10765 I ActivityManager: Process com.google.android.bluetooth (pid 30319) has died: fg  SVC 

@@ -39,6 +39,10 @@ let ignoreJsErrors = false; // true while we deliberately cut the network
 const expectedJsError = (text, url = '') =>
   // wrong password: the sign-in service answers 400 on purpose and the app shows a kind message
   (/identitytoolkit|securetoken/.test(url + text) && /\b(400|401)\b/.test(text)) ||
+  // cancelling the system share sheet: Capacitor logs it, the app handles it quietly (the log line can arrive late)
+  /Share canceled/.test(text) ||
+  // Firebase sign-in loads Google's helper script; the offline emulator cannot resolve its host
+  /ERR_NAME_NOT_RESOLVED.*apis\.google\.com/.test(text + url) ||
   // the live-data connection is cut when the phone goes offline or the app is closed
   (/ERR_(CONNECTION_ABORTED|ABORTED|NETWORK_CHANGED|INTERNET_DISCONNECTED)/.test(text) && /firestore|Listen\/channel|Write\/channel/i.test(url + text));
 
@@ -62,7 +66,7 @@ async function attach(port) {
       // an Object with no preview: ask the page what is inside it
       send('Runtime.getProperties', { objectId: d.params.args[0].objectId, ownProperties: true }).then((r) => {
         const props = (r.result?.result ?? []).map((p) => `${p.name}=${p.value?.value ?? p.value?.description}`).join(', ');
-        if (!ignoreJsErrors) jsErrors.push(`[${where.slice(0, 25)}] console.error object {${props}}`.slice(0, 400));
+        if (!ignoreJsErrors && !expectedJsError(props)) jsErrors.push(`[${where.slice(0, 25)}] console.error object {${props}}`.slice(0, 400));
       });
       return;
     }
@@ -70,7 +74,7 @@ async function attach(port) {
       // an Object with no preview: ask the page what is inside it
       send('Runtime.getProperties', { objectId: d.params.args[0].objectId, ownProperties: true }).then((r) => {
         const props = (r.result?.result ?? []).map((p) => `${p.name}=${p.value?.value ?? p.value?.description}`).join(', ');
-        if (!ignoreJsErrors) jsErrors.push(`[${where.slice(0, 25)}] console.error object {${props}}`.slice(0, 400));
+        if (!ignoreJsErrors && !expectedJsError(props)) jsErrors.push(`[${where.slice(0, 25)}] console.error object {${props}}`.slice(0, 400));
       });
       return;
     }

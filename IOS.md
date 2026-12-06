@@ -49,3 +49,15 @@ After changing `brand.json`, `src/` or the icons: `npm run ios:sync` (re-run `no
 - [ ] Moderation: guideline 1.2 requires UGC apps to offer reporting/blocking and a way to act on reports. The app currently has no report/block UI in `src/`, so add one (or a documented contact route) before submitting.
 
 To support iPad later: set `TARGETED_DEVICE_FAMILY = "1,2"` in the Xcode project and add iPad orientations and screenshots.
+
+## Risks only a Mac with Xcode can reveal
+
+Checked without Xcode (all fine): `Info.plist` and `project.pbxproj` are valid, bundle id `app.sayhicity.beta` and display name `Winkle` match `brand.json`, the 1024 px app icon has no alpha channel, storyboards are valid XML, `AppDelegate.swift` parses, the local Swift package lists the 4 Capacitor plugins, `npx cap sync ios` runs cleanly, and the web app passes the full journey in iPhone-profile WebKit (`node e2e/ios-webkit.mjs`). Not yet proven:
+
+- The project has never been compiled or linked. Swift package resolution of `capacitor-swift-pm` 7.6.11 needs network and Xcode 15 or newer.
+- Signing: pick your Team, register the bundle id, create the provisioning profile.
+- Real keyboard behaviour in the WKWebView (`contentInset: never`): confirm the focused field is not covered. Android needed a native fix for this; WebKit in Playwright cannot show the iOS keyboard.
+- Safe areas on notch and Dynamic Island phones, dark status bar text, and the launch storyboard and splash on a real screen.
+- Firebase Auth and Firestore inside the `capacitor://localhost` WKWebView (IndexedDB persistence, staying signed in after the app is killed).
+- The native share sheet from "Invite someone", background and resume, and offline start on a real device.
+- App Store review items: privacy manifest (`PrivacyInfo.xcprivacy`, none exists yet), report/block for user content, the support and privacy URLs.

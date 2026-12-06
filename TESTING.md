@@ -94,20 +94,43 @@ Tick each one. Note device, OS and what you saw for anything that fails.
 ## Android (emulator)
 
 ```bash
-# terminal 1: fake backend
+# terminal 1: fake backend (leave running)
 npx firebase emulators:start --only auth,firestore --project demo-winkle
 
-# terminal 2: build a test APK that talks to the emulator, install it, run the smoke test
+# terminal 2: build a test APK that talks to the emulator, install it, run the full journey
+~/Library/Android/sdk/emulator/emulator -avd mc -no-audio -no-boot-anim -no-snapshot &   # if no emulator is running
 VITE_ALLOW_DEMO=1 VITE_EMULATOR_HOST=10.0.2.2 CAP_DEV=1 npm run android:debug
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-node e2e/android-smoke.mjs
+timeout 600 node e2e/android-smoke.mjs        # about 2 to 4 minutes; screenshots in e2e/shots/android/
 ```
 
-The smoke test drives the real app (sign up, join Pune, share sheet, back button, relaunch) and saves screenshots to `e2e/android/`.
+Any build with `VITE_EMULATOR_HOST` (or `VITE_USE_EMULATOR=1`) always uses the throwaway `demo-winkle` project, even if a local `.env.production` holds the real Firebase values, so a test APK cannot write to the live database.
+
+`e2e/android-smoke.mjs` drives the real APK (WebView over the Chrome DevTools protocol, phone controls through adb) and checks, in order: welcome, back button on Sign up / Sign in, sign up (18+), the on-screen keyboard never covering the field you type in, About you, city (people count, leaderboard, "warming up"), native share sheet, About and feedback sheet with the back button, You screen edit and moving to a small city ("It's lonely here..."), Home then resume (still signed in, same process), rotation (stays portrait), sign out / wrong password / sign in, airplane mode (offline start shows a kind screen and recovers, offline sign-in is a friendly message), delete account (database cleaned up), and back at the first screen leaving the app. Every screen is checked for men/women numbers. At the end it scans logcat for FATAL EXCEPTION and ANR of the app and the WebView for JavaScript errors. The emulator is slow: an Android "System UI isn't responding" dialog is dismissed automatically and reported as info only.
+
+Release build without a signing key (checks that it builds, and its size):
+
+```bash
+npm run android:release                       # app-release.aab (unsigned without android/keystore.properties)
+cd android && ./gradlew assembleRelease       # app-release-unsigned.apk
+```
+
+Check the merged manifest: `aapt2 dump badging android/app/build/outputs/apk/release/app-release-unsigned.apk` should list only the INTERNET permission, label Winkle and the winking icon.
 
 ## iOS (simulator)
 
 Follow `IOS.md`. Not yet compiled by us, because the build machine has no Xcode, so **iOS is untested**. The first run may need small fixes. For the simulator to reach the fake backend, build with `VITE_ALLOW_DEMO=1 VITE_EMULATOR_HOST=localhost`, run `npm run ios:sync`, then start the same Firebase emulators as above.
+
+Without Xcode (what we can do on any Mac):
+
+```bash
+npx firebase emulators:start --only auth,firestore --project demo-winkle   # terminal 1
+npx playwright-core install webkit                                         # one-time
+node e2e/ios-webkit.mjs                    # the web app in WebKit (Safari's engine) with the iPhone 15 profile; screenshots in e2e/shots/ios-webkit/
+plutil -lint ios/App/App/Info.plist && npx cap sync ios                    # static checks (never run `cap add ios`)
+```
+
+This does not replace a real simulator run: see the risk list in `IOS.md`.
 
 Please check the same manual plan on iOS, plus:
 - [ ] The status bar text is dark and readable on the cream background.

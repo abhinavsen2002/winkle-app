@@ -31,6 +31,8 @@ android/app/src/main/assets/capacitor.plugins.json
 android/capacitor-cordova-android-plugins/build
 .firebase/
 
-# only the phone/Chrome and desktop/Chrome reference screenshots are committed
+# only the phone/Chrome, desktop/Chrome, Android and iPhone-WebKit reference screenshots are committed
 e2e/shots/*/
 !e2e/shots/desktop-chrome/
+!e2e/shots/android/
+!e2e/shots/ios-webkit/
