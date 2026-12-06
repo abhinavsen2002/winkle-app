@@ -1,0 +1,52 @@
+{
+  "name": "winkle-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Winkle beta: join your city's waiting community. Capacitor Android + iOS app and website, free Firebase backend.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite",
+    "build": "tsc && vite build",
+    "build:site": "node scripts/build-site.mjs",
+    "build:web": "node -e \"require('fs').rmSync('dist-web',{recursive:true,force:true})\" && vite build --base=/app/ --outDir dist-web/app --emptyOutDir && node scripts/build-site.mjs",
+    "typecheck": "tsc",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-rules \"vitest run rules-test\"",
+    "test:unit": "vitest run src",
+    "test:e2e": "node e2e/run.mjs",
+    "test": "npm run typecheck && npm run test:unit && npm run test:rules && npm run test:e2e",
+    "android:sync": "node scripts/sync-brand.mjs && npm run build && cap sync android",
+    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run android:sync && cd android && ./gradlew bundleRelease",
+    "ios:sync": "node scripts/sync-brand.mjs && node scripts/sync-brand-ios.mjs && npm run build && cap sync ios",
+    "metrics": "node scripts/metrics.mjs",
+    "metrics:demo": "firebase emulators:exec --only auth,firestore --project demo-winkle \"node scripts/metrics-demo.mjs\""
+  },
+  "dependencies": {
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/share": "^7.0.4",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6",
+    "firebase": "^11.10.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/ios": "^7.6.11",
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "firebase-admin": "^13.10.0",
+    "firebase-tools": "^14.27.0",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7",
+    "ws": "^8.23.1"
+  }
+}

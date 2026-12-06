@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{NAME}}: {{TAGLINE}}</title>
+    <meta name="description" content="{{NAME}} is a beta dating-adjacent app that feels like meeting people in person. No likes, no games, no ghosting. Join your city and help it fill up." />
+    <meta name="theme-color" content="#F7F1E6" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="{{NAME}}" />
+    <meta property="og:title" content="{{NAME}}: {{TAGLINE}}" />
+    <meta property="og:description" content="Meet people the way you would in real life. No likes. No games. No ghosting. Join your city." />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="{{NAME}}: {{TAGLINE}}" />
+    <meta name="twitter:description" content="Meet people the way you would in real life. No likes. No games. No ghosting." />
+    <!--if:WEBSITE-->
+    <link rel="canonical" href="{{WEBSITE}}/" />
+    <meta property="og:url" content="{{WEBSITE}}/" />
+    <meta property="og:image" content="{{WEBSITE}}/og-image.png" />
+    <!--endif-->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/" aria-label="{{NAME}} home">
+          <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#D9542F"/><circle cx="14" cy="17" r="2.7" fill="#F7F1E6"/><path d="M23 18.2Q26.5 14.4 30 18.2" fill="none" stroke="#F7F1E6" stroke-width="2.6" stroke-linecap="round"/><path d="M11.5 25Q20 32.5 28.5 25" fill="none" stroke="#F7F1E6" stroke-width="2.6" stroke-linecap="round"/></svg>
+          <span class="brand-name">wink<em>le</em></span>
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="#how">How it works</a>
+          <a href="/app/">Open the app</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="hero">
+        <div class="wrap">
+          <div>
+            <p class="eyebrow">Beta &middot; 18+</p>
+            <h1 class="display">Meet people the way you would <em>in real life.</em></h1>
+            <p class="tagline">{{TAGLINE}}</p>
+            <p class="lead">No likes. No games. No ghosting.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="/app/">Join your city</a>
+            </div>
+          </div>
+          <div class="hero-art-wrap">
+            <svg class="hero-art" viewBox="0 0 360 340" role="img" aria-label="Pairs of overlapping circles, scattered like people finding each other across a city">
+              <g class="float">
+                <circle cx="120" cy="150" r="78" fill="#D9542F"/>
+                <circle cx="206" cy="150" r="78" fill="#56705A"/>
+                <path d="M163 82.6A78 78 0 0 1 163 217.4A78 78 0 0 1 163 82.6Z" fill="#F2C9B8"/>
+              </g>
+              <g class="float d2">
+                <circle cx="60" cy="278" r="26" fill="#D9542F"/>
+                <circle cx="94" cy="278" r="26" fill="#56705A"/>
+                <path d="M77 255.5A26 26 0 0 1 77 300.5A26 26 0 0 1 77 255.5Z" fill="#F2C9B8"/>
+              </g>
+              <g class="float d3">
+                <circle cx="240" cy="276" r="36" fill="#56705A"/>
+                <circle cx="286" cy="276" r="36" fill="#D9542F"/>
+                <path d="M263 245A36 36 0 0 1 263 307A36 36 0 0 1 263 245Z" fill="#F2C9B8"/>
+              </g>
+              <circle cx="300" cy="40" r="9" fill="#F2C9B8"/>
+              <circle cx="40" cy="60" r="7" fill="#56705A"/>
+              <circle cx="330" cy="130" r="6" fill="#D9542F"/>
+              <circle cx="190" cy="30" r="5" fill="#D9542F"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <section id="how" aria-labelledby="how-h">
+        <div class="wrap">
+          <p class="eyebrow">How it works</p>
+          <h2 class="h2" id="how-h">Three steps, <em>no swiping.</em></h2>
+          <ol class="steps">
+            <li>
+              <h3>Tell us about yourself</h3>
+              <p>Sign up with your email, then share your gender, your city and one line about you. All of it stays private.</p>
+            </li>
+            <li>
+              <h3>Watch your city fill up</h3>
+              <p>See how many people have joined your city, and how it ranks on the city leaderboard. Invite a friend and it grows faster.</p>
+            </li>
+            <li>
+              <h3>We open your city and introduce you, one person at a time</h3>
+              <p>When enough people are here, we open your city and introduce you to someone, like a friend would. No endless feed.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section aria-labelledby="beta-h">
+        <div class="wrap">
+          <div class="beta-card">
+            <span class="pill">BETA</span>
+            <div>
+              <h2 class="h2" id="beta-h">We aren&rsquo;t ready yet. <em>It&rsquo;s lonely here.</em></h2>
+              <p>We need more people to get started. Until a city has enough people, we can&rsquo;t introduce anyone, and we would rather say so than fake it.</p>
+              <p>Joining now is the most useful thing you can do: it helps us open your city sooner. We will email you when it opens.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="cta" aria-labelledby="join-h">
+        <div class="wrap narrow">
+          <h2 class="h2" id="join-h">Say hi to <em>your city.</em></h2>
+          <p class="lead">Free, no ads, no tracking. It takes about a minute.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/app/">Join your city</a>
+          </div>
+          <div class="badges" role="group" aria-label="Get the app">
+            <!--if:STORE_URL-->
+            <a class="btn btn-store" href="{{STORE_URL}}" rel="noopener"><small>Get it on</small><span>Google Play</span></a>
+            <!--endif-->
+            <!--ifnot:STORE_URL-->
+            <span class="btn btn-store" aria-disabled="true"><small>Coming soon</small><span>Google Play</span></span>
+            <!--endif-->
+            <!--if:APP_STORE_URL-->
+            <a class="btn btn-store" href="{{APP_STORE_URL}}" rel="noopener"><small>Download on the</small><span>App Store</span></a>
+            <!--endif-->
+            <!--ifnot:APP_STORE_URL-->
+            <span class="btn btn-store" aria-disabled="true"><small>Coming soon</small><span>App Store</span></span>
+            <!--endif-->
+          </div>
+          <p class="note">You must be 18 or older to use {{NAME}}.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div>
+          <ul>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/delete-account">Delete account</a></li>
+            <li><a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></li>
+          </ul>
+        </div>
+        <div>
+          <p>&copy; {{NAME}} beta. 18+ only.</p>
+          <p>City data from <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

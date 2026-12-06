@@ -1,0 +1,36 @@
+// Everything you may want to tweak before launch lives here.
+
+import brand from '../brand.json';
+
+/** Public name, app id and store link all come from brand.json (the single source of truth for a rename). */
+export const APP_NAME: string = brand.name;
+export const APP_ID: string = brand.appId;
+export const TAGLINE: string = brand.tagline;
+export const APP_VERSION = '0.1.0';
+
+/** People a city needs before we open introductions there. (We never show or split this by gender.) */
+export const READY_TOTAL = 100;
+
+export const ABOUT_MAX = 140;
+export const FEEDBACK_MAX = 2000;
+
+export const STORE_URL: string = brand.storeUrl;
+/** Public website (empty until you have one). Used in invite messages. */
+export const WEBSITE: string = brand.website;
+
+/** Where people can reach you (shown in the Privacy sheet). Replace before launch. */
+export const CONTACT_EMAIL: string = brand.contactEmail;
+
+const env = import.meta.env;
+
+/** Firebase web config (not secret; security comes from firestore.rules). */
+export const FIREBASE_CONFIG = {
+  apiKey: env.VITE_FIREBASE_API_KEY ?? 'demo-key',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN ?? 'demo-winkle.firebaseapp.com',
+  projectId: env.VITE_FIREBASE_PROJECT_ID ?? 'demo-winkle',
+  appId: env.VITE_FIREBASE_APP_ID ?? '1:0:web:demo',
+};
+
+/** `demo-*` project ids only ever talk to the local emulators. */
+export const USE_EMULATOR: boolean = env.VITE_USE_EMULATOR === '1' || FIREBASE_CONFIG.projectId.startsWith('demo-');
+export const EMULATOR_HOST: string = env.VITE_EMULATOR_HOST ?? 'localhost';

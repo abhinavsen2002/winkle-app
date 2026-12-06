@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delete your account | {{NAME}}</title>
+    <meta name="description" content="How to delete your {{NAME}} account and data, what gets deleted and what is retained." />
+    <meta name="theme-color" content="#F7F1E6" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="{{NAME}}" />
+    <meta property="og:title" content="Delete your account | {{NAME}}" />
+    <meta property="og:description" content="How to delete your {{NAME}} account and data, what gets deleted and what is retained." />
+    <!--if:WEBSITE-->
+    <link rel="canonical" href="{{WEBSITE}}/delete-account" />
+    <meta property="og:url" content="{{WEBSITE}}/delete-account" />
+    <!--endif-->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/" aria-label="{{NAME}} home">
+          <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#D9542F"/><circle cx="14" cy="17" r="2.7" fill="#F7F1E6"/><path d="M23 18.2Q26.5 14.4 30 18.2" fill="none" stroke="#F7F1E6" stroke-width="2.6" stroke-linecap="round"/><path d="M11.5 25Q20 32.5 28.5 25" fill="none" stroke="#F7F1E6" stroke-width="2.6" stroke-linecap="round"/></svg>
+          <span class="brand-name">wink<em>le</em></span>
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="/">Home</a>
+          <a href="/app/">Open the app</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <article class="doc">
+        <div class="wrap narrow">
+          <p class="eyebrow">Your data, your call</p>
+          <h1 class="h1">Delete your <em>{{NAME}}</em> account</h1>
+          <p class="meta">Last updated: December 2026</p>
+
+          <p>You can delete your {{NAME}} account and the data attached to it at any time. There are two ways.</p>
+
+          <h2>Option 1: in the app (instant)</h2>
+          <ol>
+            <li>Open {{NAME}} (Android, iOS or <a href="/app/">on the web</a>) and sign in.</li>
+            <li>Go to the <strong>You</strong> tab.</li>
+            <li>Tap <strong>Delete my account</strong> and re-enter your password to confirm.</li>
+          </ol>
+          <p>Everything listed below is removed straight away.</p>
+
+          <h2>Option 2: by email</h2>
+          <p>If you can&rsquo;t open the app, email <a href="mailto:{{CONTACT_EMAIL}}?subject=Delete%20my%20account">{{CONTACT_EMAIL}}</a> from the address you signed up with, with the subject <em>Delete my account</em>. We will delete your account within 7 days and confirm by email.</p>
+          <a class="btn btn-primary" href="mailto:{{CONTACT_EMAIL}}?subject=Delete%20my%20account">Email us to delete my account</a>
+
+          <h2>What gets deleted</h2>
+          <ul>
+            <li>Your login (email address and password).</li>
+            <li>Your profile: gender, city and your one line about yourself.</li>
+            <li>Any feedback messages you sent us through the app.</li>
+            <li>Your place in your city&rsquo;s head count (the city total goes down by one).</li>
+          </ul>
+
+          <h2>What is kept</h2>
+          <ul>
+            <li><strong>Nothing about you personally</strong> stays in {{NAME}}&rsquo;s database. The city total simply has one fewer person in it, and there is no record that links that number to you.</li>
+            <li>Google may keep short-lived backups or technical logs on its infrastructure under its own retention policies; they are not used by us and expire automatically.</li>
+            <li>If you delete by email, we keep your deletion request email only until the request is complete, then remove it.</li>
+          </ul>
+
+          <h2>Questions</h2>
+          <p>See the <a href="/privacy">privacy policy</a> or write to <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.</p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div>
+          <ul>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/delete-account">Delete account</a></li>
+            <li><a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></li>
+          </ul>
+        </div>
+        <div>
+          <p>&copy; {{NAME}} beta. 18+ only.</p>
+          <p>City data from <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

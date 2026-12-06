@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy policy | {{NAME}}</title>
+    <meta name="description" content="How {{NAME}} handles your data: what we collect, who can see it, and how to delete it. No ads, no tracking, no selling data." />
+    <meta name="theme-color" content="#F7F1E6" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="{{NAME}}" />
+    <meta property="og:title" content="Privacy policy | {{NAME}}" />
+    <meta property="og:description" content="How {{NAME}} handles your data: what we collect, who can see it, and how to delete it. No ads, no tracking, no selling data." />
+    <!--if:WEBSITE-->
+    <link rel="canonical" href="{{WEBSITE}}/privacy" />
+    <meta property="og:url" content="{{WEBSITE}}/privacy" />
+    <!--endif-->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/" aria-label="{{NAME}} home">
+          <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#D9542F"/><circle cx="14" cy="17" r="2.7" fill="#F7F1E6"/><path d="M23 18.2Q26.5 14.4 30 18.2" fill="none" stroke="#F7F1E6" stroke-width="2.6" stroke-linecap="round"/><path d="M11.5 25Q20 32.5 28.5 25" fill="none" stroke="#F7F1E6" stroke-width="2.6" stroke-linecap="round"/></svg>
+          <span class="brand-name">wink<em>le</em></span>
+        </a>
+        <nav class="nav" aria-label="Main">
+          <a href="/">Home</a>
+          <a href="/app/">Open the app</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <article class="doc">
+        <div class="wrap narrow">
+          <p class="eyebrow">Privacy</p>
+          <h1 class="h1">Privacy <em>policy</em></h1>
+          <p class="meta">Last updated: December 2026</p>
+
+          <p>{{NAME}} is a small beta app (Android, iOS and the web) that gathers people city by city for a dating-adjacent service that is still being built. This page explains, in plain language, what we keep, why, and how to remove it. Questions? Write to <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.</p>
+
+          <div class="callout"><strong>The short version:</strong> we keep your email, your gender, your city and one line about you. Nobody else can see your gender, your line or your email. Everyone signed in can see how many people are in each city, never who they are. No ads, no tracking, no selling data. You can delete everything inside the app.</div>
+
+          <h2>What we collect</h2>
+          <table>
+            <thead><tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">Who can see it</th></tr></thead>
+            <tbody>
+              <tr><td>Email address and password</td><td>To create your account and log you in. Your password is handled by Google Firebase Authentication; we never see it.</td><td>Only you (and us, the email address, to run the service).</td></tr>
+              <tr><td>Gender</td><td>To know who is joining each city, so we can introduce people well when we open it.</td><td>Private. Never shown to anyone, and never published as a men or women count.</td></tr>
+              <tr><td>City you choose</td><td>To count people per city and to open cities.</td><td>Your city is part of the head count. Other people only see a city&rsquo;s total number, not who is in it.</td></tr>
+              <tr><td>One line about yourself</td><td>So we can introduce you well later.</td><td>Private. Only you can read it (and we can, to run the service).</td></tr>
+              <tr><td>Feedback you send</td><td>To improve the app. We store the message with your account id, city and app version.</td><td>Only you and us.</td></tr>
+              <tr><td>Your 18+ confirmation</td><td>{{NAME}} is only for adults.</td><td>Only you and us.</td></tr>
+            </tbody>
+          </table>
+          <p>We do <strong>not</strong> collect your device location, contacts, photos, advertising ids or usage analytics. The &ldquo;approximate location&rdquo; we hold is only the city you pick yourself. The app and this website contain no ads and no analytics or tracking SDKs.</p>
+
+          <h2>What other people can see</h2>
+          <ul>
+            <li>The <strong>total number of people</strong> in your city.</li>
+            <li>A <strong>city leaderboard</strong>: city names and head counts.</li>
+          </ul>
+          <p>That is all. We never show men-versus-women numbers, and nobody can look up a person.</p>
+
+          <h2>How we use your data</h2>
+          <ul>
+            <li>To let you log in and remember your profile.</li>
+            <li>To count people per city and decide when a city can open.</li>
+            <li>To email you when your city opens, and occasionally about the beta. No marketing lists.</li>
+            <li>To read and act on your feedback.</li>
+          </ul>
+          <p>We do not sell, rent or share your data with advertisers or data brokers.</p>
+
+          <h2>Where it is stored</h2>
+          <p>Your data lives in Google Firebase (Authentication and Cloud Firestore), on Google&rsquo;s servers, and is sent over encrypted connections (HTTPS). Security rules mean you can only read your own profile. Google acts as our service provider; see <a href="https://firebase.google.com/support/privacy">Firebase privacy information</a>. On the web, your browser keeps a login session on your device so you stay signed in. Our website is also served by Firebase Hosting, which, like any web host, may log technical details such as IP addresses for security and operation.</p>
+
+          <h2>City data</h2>
+          <p>City names come from <a href="https://www.geonames.org/">GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+
+          <h2>Keeping and deleting your data</h2>
+          <p>We keep your data while your account exists. You can delete it at any time: in the app, go to <strong>You &rarr; Delete my account</strong> and enter your password. That removes your profile, your feedback and your login, and lowers your city&rsquo;s count by one. Or email us from your sign-up address. Full details are on the <a href="/delete-account">delete account page</a>.</p>
+          <p>You can also ask us for a copy of the data we hold about you, or to correct it, at <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a>.</p>
+
+          <h2>Children</h2>
+          <p>{{NAME}} is for people <strong>18 and over</strong>. If you believe someone under 18 has an account, tell us and we will remove it.</p>
+
+          <h2>Changes</h2>
+          <p>If this policy changes in a meaningful way, we will update this page and say so in the app.</p>
+
+          <h2>Contact</h2>
+          <p><a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></p>
+
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div>
+          <ul>
+            <li><a href="/privacy">Privacy</a></li>
+            <li><a href="/delete-account">Delete account</a></li>
+            <li><a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></li>
+          </ul>
+        </div>
+        <div>
+          <p>&copy; {{NAME}} beta. 18+ only.</p>
+          <p>City data from <a href="https://www.geonames.org/">GeoNames</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+# private exports and keys: never commit
+notify-*.csv
+*service-account*.json
+*.keystore
+*.jks
+keystore.properties
+android/app/build
+android/build
+android/.gradle
+android/local.properties
+e2e/shots/*.tmp
+*.log
+
+# local-only workarounds and build output
+.npmrc
+dist-web
+.DS_Store
+ios/App/build
+ios/App/Pods
+ios/DerivedData
+xcuserdata
+*.xcuserstate
+android/app/src/main/assets/public
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/build

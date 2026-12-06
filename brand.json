@@ -1,0 +1,10 @@
+{
+  "name": "Winkle",
+  "shortName": "Winkle",
+  "tagline": "Say hi to your city",
+  "appId": "app.sayhicity.beta",
+  "storeUrl": "https://play.google.com/store/apps/details?id=app.sayhicity.beta",
+  "appStoreUrl": "",
+  "website": "",
+  "contactEmail": "hello@winkle.example"
+}

@@ -1,0 +1,143 @@
+rules_version = '2';
+
+// Winkle beta: data model
+//   users/{uid}      private profile. Only its owner can read/write it.
+//   cities/{cityId}  public-to-signed-in headcount: { label, total }  (gender is never public)
+//   feedback/{id}    inbox for suggestions / bug reports (you can only see/delete your own)
+//
+// There is no server code (so no paid Cloud Functions). Instead the rules make
+// the city counters tamper-proof: a counter can ONLY move by exactly 1, and
+// ONLY in the same atomic write that creates / deletes / moves the signed-in
+// user's own profile. So the numbers always equal the number of real profiles
+// and nobody can inflate or deflate a city by hand.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // GeoNames cities look like g1277333, custom cities like c_pune-west
+    function validCityId(id) { return id is string && id.matches('^(g[0-9]{1,9}|c_[a-z0-9-]{2,40})$'); }
+    function validLabel(l) { return l is string && l.size() >= 2 && l.size() <= 90; }
+
+    function cityPath(id) { return /databases/$(database)/documents/cities/$(id); }
+    function myUserPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+
+    // ---------- users ----------
+    // The city counter must go up by one in the same write that creates a profile.
+    function countedIn(cityId) {
+      return existsAfter(cityPath(cityId)) && (
+        exists(cityPath(cityId))
+          ? getAfter(cityPath(cityId)).data.total == get(cityPath(cityId)).data.total + 1
+          : getAfter(cityPath(cityId)).data.total == 1
+      );
+    }
+
+    // ...and down by one in the same write that removes (or moves away) a profile.
+    function countedOut(cityId) {
+      return exists(cityPath(cityId)) && existsAfter(cityPath(cityId))
+        && getAfter(cityPath(cityId)).data.total == get(cityPath(cityId)).data.total - 1;
+    }
+
+    function validNewUser(d) {
+      return d.keys().hasOnly(['gender', 'cityId', 'cityLabel', 'about', 'ageConfirmed', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['gender', 'cityId', 'cityLabel', 'about', 'ageConfirmed', 'createdAt', 'updatedAt'])
+        && d.gender in ['f', 'm']
+        && validCityId(d.cityId)
+        && validLabel(d.cityLabel)
+        && d.about is string && d.about.size() <= 140
+        && d.ageConfirmed == true
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function validUserUpdate(b, a) {
+      return a.diff(b).affectedKeys().hasOnly(['about', 'cityId', 'cityLabel', 'updatedAt'])
+        && a.gender == b.gender
+        && a.createdAt == b.createdAt
+        && a.about is string && a.about.size() <= 140
+        && a.updatedAt == request.time
+        && validCityId(a.cityId)
+        && validLabel(a.cityLabel)
+        && (a.cityId == b.cityId
+              ? a.cityLabel == b.cityLabel
+              : (countedOut(b.cityId) && countedIn(a.cityId)));
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && validNewUser(request.resource.data)
+        && countedIn(request.resource.data.cityId);
+      allow update: if isOwner(uid) && validUserUpdate(resource.data, request.resource.data);
+      allow delete: if isOwner(uid) && countedOut(resource.data.cityId);
+    }
+
+    // ---------- cities (headcount) ----------
+    function labelAndKeysOk() {
+      return request.resource.data.keys().hasOnly(['label', 'total'])
+        && request.resource.data.label == resource.data.label
+        && request.resource.data.total is int && request.resource.data.total >= 0;
+    }
+
+    function bumped(delta) {
+      return request.resource.data.total == resource.data.total + delta;
+    }
+
+    function userJoinedCity(cityId) {
+      return existsAfter(myUserPath()) && getAfter(myUserPath()).data.cityId == cityId
+        && (!exists(myUserPath()) || get(myUserPath()).data.cityId != cityId);
+    }
+
+    function userLeftCity(cityId) {
+      return exists(myUserPath()) && get(myUserPath()).data.cityId == cityId
+        && (!existsAfter(myUserPath()) || getAfter(myUserPath()).data.cityId != cityId);
+    }
+
+    function cityAdjusted(cityId) {
+      return labelAndKeysOk() && (
+        (userJoinedCity(cityId) && bumped(1))
+        || (userLeftCity(cityId) && bumped(-1))
+      );
+    }
+
+    // first person in a city creates it (with a count of exactly one)
+    function cityCreated(cityId) {
+      return existsAfter(myUserPath()) && cityCreatedChecks(cityId, getAfter(myUserPath()).data);
+    }
+
+    function cityCreatedChecks(cityId, u) {
+      return request.resource.data.keys().hasOnly(['label', 'total'])
+        && request.resource.data.keys().hasAll(['label', 'total'])
+        && validLabel(request.resource.data.label)
+        && u.cityId == cityId
+        && u.cityLabel == request.resource.data.label
+        && request.resource.data.total == 1
+        && (!exists(myUserPath()) || get(myUserPath()).data.cityId != cityId);
+    }
+
+    match /cities/{cityId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && validCityId(cityId) && cityCreated(cityId);
+      allow update: if signedIn() && cityAdjusted(cityId);
+      allow delete: if false;
+    }
+
+    // ---------- feedback inbox (write-only) ----------
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'kind', 'message', 'cityId', 'createdAt', 'appVersion'])
+        && request.resource.data.keys().hasAll(['uid', 'kind', 'message', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind in ['feedback', 'idea', 'bug']
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1 && request.resource.data.message.size() <= 2000
+        && request.resource.data.createdAt == request.time;
+      // you can read and delete only your own messages (account deletion removes them)
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Winkle</string>
+    <string name="title_activity_main">Winkle</string>
+    <string name="package_name">app.sayhicity.beta</string>
+    <string name="custom_url_scheme">app.sayhicity.beta</string>
+</resources>
